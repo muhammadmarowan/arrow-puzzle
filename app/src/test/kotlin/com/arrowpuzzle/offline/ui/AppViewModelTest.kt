@@ -1,0 +1,205 @@
+package com.arrowpuzzle.offline.ui
+
+import com.arrowpuzzle.offline.data.AppLanguage
+import com.arrowpuzzle.offline.data.AppThemeMode
+import com.arrowpuzzle.offline.data.DailyRecord
+import com.arrowpuzzle.offline.data.GameRepository
+import com.arrowpuzzle.offline.data.LevelRecord
+import com.arrowpuzzle.offline.data.UserSettings
+import com.arrowpuzzle.offline.engine.GameStatus
+import com.arrowpuzzle.offline.engine.PuzzleSolver
+import com.arrowpuzzle.offline.engine.SavedGameSnapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AppViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun fullLevelPlaythroughUnlocksNextLevelAndUpdatesStats() = runTest {
+        val repo = FakeGameRepository()
+        val vm = AppViewModel(repo, soundEngine = null)
+        runCurrent()
+
+        vm.onSplashFinished()
+        assertEquals(AppRoute.HOME, vm.uiState.value.route)
+
+        vm.startLevel(1)
+        // Allow Dispatchers.Default level generation to complete
+        waitUntil { vm.uiState.value.session != null && vm.uiState.value.route == AppRoute.GAMEPLAY }
+
+        val session = vm.uiState.value.session
+        assertNotNull(session)
+
+        val solve = PuzzleSolver.solve(session!!.level)
+        assertTrue(solve.solvable)
+        for (id in solve.solutionOrder) {
+            vm.onArrowTapped(id)
+        }
+        advanceTimeBy(500L)
+        runCurrent()
+
+        assertEquals(AppRoute.LEVEL_COMPLETE, vm.uiState.value.route)
+        assertEquals(2, vm.uiState.value.settings.highestUnlockedLevel)
+        assertEquals(1, vm.uiState.value.stats.levelsCompleted)
+        assertTrue(vm.uiState.value.stats.bestScore >= 100)
+    }
+
+    @Test
+    fun appRestartRecoversInProgressSessionFromStorage() = runTest {
+        val repo = FakeGameRepository()
+        val vm1 = AppViewModel(repo, soundEngine = null)
+        runCurrent()
+
+        vm1.startLevel(3)
+        waitUntil { vm1.uiState.value.session != null }
+        val level = vm1.uiState.value.session!!.level
+        val firstSafe = PuzzleSolver.solve(level).solutionOrder.first()
+        vm1.onArrowTapped(firstSafe)
+        runCurrent()
+        vm1.onAppBackgrounded()
+        runCurrent()
+
+        // Simulate fresh app launch with new ViewModel backed by same persistent storage
+        val vm2 = AppViewModel(repo, soundEngine = null)
+        runCurrent()
+        assertTrue(vm2.uiState.value.hasSavedSession)
+
+        vm2.continuePlaying()
+        waitUntil { vm2.uiState.value.session != null }
+        val restored = vm2.uiState.value.session
+        assertNotNull(restored)
+        assertEquals(3, restored!!.level.levelNumber)
+        assertTrue(firstSafe in restored.clearedArrowIds)
+        assertEquals(GameStatus.PLAYING, restored.status)
+        vm2.goHome()
+        runCurrent()
+    }
+
+    @Test
+    fun settingsAndThemePersistenceUpdateState() = runTest {
+        val repo = FakeGameRepository()
+        val vm = AppViewModel(repo, soundEngine = null)
+        runCurrent()
+
+        vm.toggleSound(false)
+        vm.toggleVibration(false)
+        vm.toggleMusic(true)
+        vm.selectLanguage(AppLanguage.BENGALI)
+        vm.navigateTo(AppRoute.THEME_SELECTION)
+        vm.applyTheme(AppThemeMode.DARK)
+        runCurrent()
+
+        val s = vm.uiState.value.settings
+        assertFalse(s.soundEnabled)
+        assertFalse(s.vibrationEnabled)
+        assertTrue(s.musicEnabled)
+        assertEquals(AppLanguage.BENGALI, s.language)
+        assertEquals(AppThemeMode.DARK, s.themeMode)
+    }
+
+    @Test
+    fun dailyChallengeCompletionRecordsStreak() = runTest {
+        val repo = FakeGameRepository()
+        val vm = AppViewModel(repo, soundEngine = null)
+        runCurrent()
+
+        val epochDay = 20_800L
+        vm.startDailyChallenge(epochDay)
+        waitUntil { vm.uiState.value.session != null }
+
+        val session = vm.uiState.value.session!!
+        val solve = PuzzleSolver.solve(session.level)
+        for (id in solve.solutionOrder) {
+            vm.onArrowTapped(id)
+        }
+        advanceTimeBy(500L)
+        runCurrent()
+
+        assertEquals(AppRoute.LEVEL_COMPLETE, vm.uiState.value.route)
+        assertTrue(vm.uiState.value.dailyRecords[epochDay]?.completed == true)
+    }
+
+    private fun kotlinx.coroutines.test.TestScope.waitUntil(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (!condition() && System.currentTimeMillis() < deadline) {
+            runCurrent()
+            Thread.sleep(10L)
+        }
+        runCurrent()
+    }
+}
+
+private class FakeGameRepository : GameRepository {
+    private val _settings = MutableStateFlow(UserSettings())
+    override val settings: Flow<UserSettings> = _settings.asStateFlow()
+
+    private val _levels = MutableStateFlow<Map<Int, LevelRecord>>(emptyMap())
+    override val levelRecords: Flow<Map<Int, LevelRecord>> = _levels.asStateFlow()
+
+    private val _dailies = MutableStateFlow<Map<Long, DailyRecord>>(emptyMap())
+    override val dailyRecords: Flow<Map<Long, DailyRecord>> = _dailies.asStateFlow()
+
+    private val _played = MutableStateFlow(0)
+    override val puzzlesPlayed: Flow<Int> = _played.asStateFlow()
+
+    private var savedSnapshot: SavedGameSnapshot? = null
+
+    override suspend fun refreshFromStorage() = Unit
+    override suspend fun setSoundEnabled(enabled: Boolean) { _settings.update { it.copy(soundEnabled = enabled) } }
+    override suspend fun setVibrationEnabled(enabled: Boolean) { _settings.update { it.copy(vibrationEnabled = enabled) } }
+    override suspend fun setMusicEnabled(enabled: Boolean) { _settings.update { it.copy(musicEnabled = enabled) } }
+    override suspend fun setThemeMode(mode: AppThemeMode) { _settings.update { it.copy(themeMode = mode) } }
+    override suspend fun setLanguage(language: AppLanguage) { _settings.update { it.copy(language = language) } }
+    override suspend fun setHintsAvailable(count: Int) { _settings.update { it.copy(hintsAvailable = count) } }
+    override suspend fun markTutorialSeen() { _settings.update { it.copy(hasSeenTutorial = true) } }
+    override suspend fun recordPuzzleStarted() { _played.update { it + 1 } }
+
+    override suspend fun recordLevelCompleted(levelNumber: Int, stars: Int, score: Int, moves: Int, timeSec: Int) {
+        _levels.update {
+            it + (levelNumber to LevelRecord(levelNumber, stars, score, moves, timeSec, System.currentTimeMillis()))
+        }
+        savedSnapshot = null
+        _settings.update { it.copy(highestUnlockedLevel = maxOf(it.highestUnlockedLevel, levelNumber + 1)) }
+    }
+
+    override suspend fun recordDailyCompleted(epochDay: Long, stars: Int, score: Int, timeSec: Int) {
+        _dailies.update {
+            it + (epochDay to DailyRecord(epochDay, true, score, stars, timeSec))
+        }
+        savedSnapshot = null
+    }
+
+    override suspend fun saveActiveSession(snapshot: SavedGameSnapshot) { savedSnapshot = snapshot }
+    override suspend fun loadActiveSession(): SavedGameSnapshot? = savedSnapshot
+    override suspend fun clearActiveSession() { savedSnapshot = null }
+}

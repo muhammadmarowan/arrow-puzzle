@@ -37,17 +37,16 @@ import com.arrowpuzzle.offline.ui.components.StitchTopBar
 import com.arrowpuzzle.offline.ui.components.TactilePrimaryButton
 import com.arrowpuzzle.offline.ui.i18n.LocalAppStrings
 import com.arrowpuzzle.offline.ui.theme.BrightBlue
-import com.arrowpuzzle.offline.ui.theme.DarkOnSurface
-import com.arrowpuzzle.offline.ui.theme.DarkSurface
-import com.arrowpuzzle.offline.ui.theme.DarkSurfaceContainer
-import com.arrowpuzzle.offline.ui.theme.LightBlue
+import com.arrowpuzzle.offline.ui.theme.DarkArrowActive
+import com.arrowpuzzle.offline.ui.theme.DarkArrowStationary
+import com.arrowpuzzle.offline.ui.theme.DarkBackground
+import com.arrowpuzzle.offline.ui.theme.DarkOutline
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
 import com.arrowpuzzle.offline.ui.theme.OutlineVariant
 import com.arrowpuzzle.offline.ui.theme.PrimaryNavy
-import com.arrowpuzzle.offline.ui.theme.SecondaryBlue
 import com.arrowpuzzle.offline.ui.theme.SurfaceWhite
 
-/** Screen 13: Theme Selection Screen matching Stitch live-preview card design. */
+/** Screen 13: Theme Selection Screen (Light Theme & Pro Dark Theme only). */
 @Composable
 fun ThemeSelectionScreen(
     currentTheme: AppThemeMode,
@@ -75,16 +74,16 @@ fun ThemeSelectionScreen(
             modifier = Modifier
                 .weight(1f)
                 .padding(vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             AppThemeMode.entries.forEach { mode ->
                 val isSelected = mode == selected
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .clickable { selected = mode },
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = colors.cardSurface,
                     border = BorderStroke(
                         width = if (isSelected) 2.dp else 1.dp,
@@ -153,52 +152,45 @@ private fun ThemePreviewSwatch(mode: AppThemeMode) {
             bar3 = PrimaryNavy
         }
         AppThemeMode.DARK -> {
-            bg = DarkSurface
-            border = DarkSurfaceContainer
-            bar1 = BrightBlue
-            bar2 = DarkOnSurface
-            bar3 = BrightBlue
-        }
-        AppThemeMode.BLUE -> {
-            bg = LightBlue
-            border = OutlineVariant
-            bar1 = PrimaryNavy
-            bar2 = SecondaryBlue
-            bar3 = BrightBlue
+            bg = DarkBackground
+            border = DarkOutline
+            bar1 = DarkArrowStationary
+            bar2 = DarkArrowActive
+            bar3 = DarkArrowStationary
         }
     }
 
     Surface(
         modifier = Modifier.size(64.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(15.dp),
         color = bg,
         border = BorderStroke(1.dp, border)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(8.dp),
+                .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
         ) {
             Box(
                 modifier = Modifier
                     .width(40.dp)
-                    .height(9.dp)
+                    .height(8.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(bar1)
             )
             Box(
                 modifier = Modifier
-                    .width(32.dp)
-                    .height(9.dp)
+                    .width(30.dp)
+                    .height(8.dp)
                     .align(Alignment.End)
                     .clip(RoundedCornerShape(999.dp))
                     .background(bar2)
             )
             Box(
                 modifier = Modifier
-                    .width(44.dp)
-                    .height(9.dp)
+                    .width(42.dp)
+                    .height(8.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(bar3)
             )

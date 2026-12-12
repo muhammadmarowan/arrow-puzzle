@@ -17,8 +17,6 @@ interface GameRepository {
     suspend fun refreshFromStorage()
     suspend fun setSoundEnabled(enabled: Boolean)
     suspend fun setVibrationEnabled(enabled: Boolean)
-    suspend fun setMusicEnabled(enabled: Boolean)
-    suspend fun setAutoLockDisabled(disabled: Boolean)
     suspend fun setThemeMode(mode: AppThemeMode)
     suspend fun setLanguage(language: AppLanguage)
     suspend fun setHintsAvailable(count: Int)
@@ -85,8 +83,6 @@ class OfflineGameRepository(
 
     override suspend fun setSoundEnabled(enabled: Boolean) = settingsStore.setSoundEnabled(enabled)
     override suspend fun setVibrationEnabled(enabled: Boolean) = settingsStore.setVibrationEnabled(enabled)
-    override suspend fun setMusicEnabled(enabled: Boolean) = settingsStore.setMusicEnabled(enabled)
-    override suspend fun setAutoLockDisabled(disabled: Boolean) = settingsStore.setAutoLockDisabled(disabled)
     override suspend fun setThemeMode(mode: AppThemeMode) = settingsStore.setThemeMode(mode)
     override suspend fun setLanguage(language: AppLanguage) = settingsStore.setLanguage(language)
     override suspend fun setHintsAvailable(count: Int) = settingsStore.setHintsAvailable(count)

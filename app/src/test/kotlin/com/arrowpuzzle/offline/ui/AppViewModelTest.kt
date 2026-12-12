@@ -4,6 +4,7 @@ import com.arrowpuzzle.offline.data.AppLanguage
 import com.arrowpuzzle.offline.data.AppThemeMode
 import com.arrowpuzzle.offline.data.DailyRecord
 import com.arrowpuzzle.offline.data.GameRepository
+import com.arrowpuzzle.offline.data.GitHubService
 import com.arrowpuzzle.offline.data.LevelRecord
 import com.arrowpuzzle.offline.data.UserSettings
 import com.arrowpuzzle.offline.engine.GameStatus
@@ -54,7 +55,6 @@ class AppViewModelTest {
         assertEquals(AppRoute.HOME, vm.uiState.value.route)
 
         vm.startLevel(1)
-        // Allow Dispatchers.Default level generation to complete
         waitUntil { vm.uiState.value.session != null && vm.uiState.value.route == AppRoute.GAMEPLAY }
 
         val session = vm.uiState.value.session
@@ -89,7 +89,6 @@ class AppViewModelTest {
         vm1.onAppBackgrounded()
         runCurrent()
 
-        // Simulate fresh app launch with new ViewModel backed by same persistent storage
         val vm2 = AppViewModel(repo, soundEngine = null)
         runCurrent()
         assertTrue(vm2.uiState.value.hasSavedSession)
@@ -113,7 +112,6 @@ class AppViewModelTest {
 
         vm.toggleSound(false)
         vm.toggleVibration(false)
-        vm.toggleMusic(true)
         vm.selectLanguage(AppLanguage.BENGALI)
         vm.navigateTo(AppRoute.THEME_SELECTION)
         vm.applyTheme(AppThemeMode.DARK)
@@ -122,13 +120,13 @@ class AppViewModelTest {
         val s = vm.uiState.value.settings
         assertFalse(s.soundEnabled)
         assertFalse(s.vibrationEnabled)
-        assertTrue(s.musicEnabled)
         assertEquals(AppLanguage.BENGALI, s.language)
         assertEquals(AppThemeMode.DARK, s.themeMode)
+        assertEquals(2, AppThemeMode.entries.size)
     }
 
     @Test
-    fun dailyChallengeCompletionRecordsStreak() = runTest {
+    fun dailyChallengeCompletionRecordsStreakAndSemverParserWorks() = runTest {
         val repo = FakeGameRepository()
         val vm = AppViewModel(repo, soundEngine = null)
         runCurrent()
@@ -147,6 +145,20 @@ class AppViewModelTest {
 
         assertEquals(AppRoute.LEVEL_COMPLETE, vm.uiState.value.route)
         assertTrue(vm.uiState.value.dailyRecords[epochDay]?.completed == true)
+
+        assertTrue(
+            GitHubService.compareVersions(
+                GitHubService.parseVersion("v1.0.1"),
+                GitHubService.parseVersion("1.0.0")
+            ) > 0
+        )
+        assertEquals(
+            0,
+            GitHubService.compareVersions(
+                GitHubService.parseVersion("v1.0.0"),
+                GitHubService.parseVersion("1.0.0")
+            )
+        )
     }
 
     private fun kotlinx.coroutines.test.TestScope.waitUntil(condition: () -> Boolean) {
@@ -177,8 +189,6 @@ private class FakeGameRepository : GameRepository {
     override suspend fun refreshFromStorage() = Unit
     override suspend fun setSoundEnabled(enabled: Boolean) { _settings.update { it.copy(soundEnabled = enabled) } }
     override suspend fun setVibrationEnabled(enabled: Boolean) { _settings.update { it.copy(vibrationEnabled = enabled) } }
-    override suspend fun setMusicEnabled(enabled: Boolean) { _settings.update { it.copy(musicEnabled = enabled) } }
-    override suspend fun setAutoLockDisabled(disabled: Boolean) { _settings.update { it.copy(autoLockDisabled = disabled) } }
     override suspend fun setThemeMode(mode: AppThemeMode) { _settings.update { it.copy(themeMode = mode) } }
     override suspend fun setLanguage(language: AppLanguage) { _settings.update { it.copy(language = language) } }
     override suspend fun setHintsAvailable(count: Int) { _settings.update { it.copy(hintsAvailable = count) } }

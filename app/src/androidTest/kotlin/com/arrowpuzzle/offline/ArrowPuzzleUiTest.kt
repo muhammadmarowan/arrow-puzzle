@@ -17,7 +17,7 @@ class ArrowPuzzleUiTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun appLaunchesAndNavigatesThreeTabsAndSettings() {
+    fun appLaunchesAndNavigatesUpdatedScreens() {
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             runCatching {
                 composeRule.onNodeWithText("Arrow Puzzle").assertIsDisplayed()
@@ -25,23 +25,21 @@ class ArrowPuzzleUiTest {
             }.getOrDefault(false)
         }
 
-        // Switch to Daily tab
+        // Daily tab
         composeRule.onNodeWithText("Daily").performClick()
         composeRule.onNodeWithText("Daily Challenges").assertIsDisplayed()
 
-        // Switch to Me tab
+        // Me tab (Achievements, Check for Updates, Settings, About Game)
         composeRule.onNodeWithText("Me").performClick()
-        composeRule.onNodeWithText("Awards").assertIsDisplayed()
         composeRule.onNodeWithText("Achievements").assertIsDisplayed()
+        composeRule.onNodeWithText("Check for Updates").assertIsDisplayed()
 
-        // Open Settings
         composeRule.onNodeWithText("Settings").performClick()
         composeRule.onNodeWithText("Sounds").assertIsDisplayed()
-        composeRule.onNodeWithText("Auto-Lock").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Back").performClick()
 
-        // Open About Game
         composeRule.onNodeWithText("About Game").performClick()
-        composeRule.onNodeWithText("Arrow Puzzle Offline").assertIsDisplayed()
+        composeRule.onNodeWithText("Muhammad Marowan").assertIsDisplayed()
+        composeRule.onNodeWithText("MORE FROM DEVELOPER").assertIsDisplayed()
     }
 }

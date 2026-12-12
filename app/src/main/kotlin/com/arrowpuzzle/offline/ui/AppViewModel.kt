@@ -34,7 +34,6 @@ enum class AppRoute {
     HOME,
     DAILY_CHALLENGE,
     ME,
-    AWARDS,
     GAMEPLAY,
     LEVEL_COMPLETE,
     GAME_OVER,
@@ -90,7 +89,6 @@ class AppViewModel(
             }.collect { (settings, levels, dailies, played) ->
                 soundEngine?.soundEnabled = settings.soundEnabled
                 soundEngine?.vibrationEnabled = settings.vibrationEnabled
-                soundEngine?.setMusicEnabled(settings.musicEnabled)
 
                 val stats = GameRepository.computeStats(
                     levelRecords = levels,
@@ -341,8 +339,7 @@ class AppViewModel(
                     timeSec = completedSession.elapsedSeconds
                 )
             }
-            // Let the inline "Perfect!" celebration & final snake-glide animation shine on the board before summary
-            delay(1050L)
+            delay(950L)
             _uiState.update {
                 it.copy(
                     route = AppRoute.LEVEL_COMPLETE,
@@ -424,7 +421,6 @@ class AppViewModel(
         startTimer()
     }
 
-    /** Instant in-board hint highlight if hints > 0, or opens Smart Hint info screen when 0. */
     fun quickOrSheetHint() {
         val cur = _uiState.value
         val session = cur.session ?: return
@@ -511,16 +507,6 @@ class AppViewModel(
         soundEngine?.playButtonClick()
     }
 
-    fun toggleAutoLock(disabled: Boolean) {
-        soundEngine?.playButtonClick()
-        viewModelScope.launch { repository.setAutoLockDisabled(disabled) }
-    }
-
-    fun toggleMusic(enabled: Boolean) {
-        soundEngine?.playButtonClick()
-        viewModelScope.launch { repository.setMusicEnabled(enabled) }
-    }
-
     fun applyTheme(mode: AppThemeMode) {
         soundEngine?.playButtonClick()
         viewModelScope.launch { repository.setThemeMode(mode) }
@@ -554,7 +540,6 @@ class AppViewModel(
 
     fun onAppForegrounded() {
         val cur = _uiState.value
-        soundEngine?.resumeAudio(cur.settings.musicEnabled)
         if (cur.route == AppRoute.GAMEPLAY && cur.session?.status == GameStatus.PLAYING && !cur.showPauseOverlay) {
             startTimer()
         }

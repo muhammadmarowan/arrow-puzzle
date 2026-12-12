@@ -46,10 +46,11 @@ import com.arrowpuzzle.offline.ui.i18n.LocalAppStrings
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
 
 /**
- * Screen 10: Settings Screen matching the reference video (ui_13.0.jpg):
- * - Clean white top header with blue < back chevron & centered "Settings"
- * - Grouped white card on #F2F4F8 surface with Sounds, Vibration, Auto-Lock, Music switches
- * - Additional card for Board Theme & Language
+ * Clean Settings Screen (Music & Auto-Lock removed):
+ * - Sounds
+ * - Vibration
+ * - Theme (Light / Dark)
+ * - Language
  */
 @Composable
 fun SettingsScreen(
@@ -57,51 +58,49 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onToggleVibration: (Boolean) -> Unit,
-    onToggleAutoLock: (Boolean) -> Unit,
-    onToggleMusic: (Boolean) -> Unit,
     onOpenThemeSelection: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit
 ) {
     val colors = LocalArrowColors.current
     val strings = LocalAppStrings.current
-    val groupedBg = if (colors.isDark) MaterialTheme.colorScheme.background else Color(0xFFF2F4F8)
-
     var showLanguageDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(groupedBg)
+            .background(colors.groupedBackground)
     ) {
-        // White Top Bar matching video
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = colors.cardSurface,
-            shadowElevation = 0.5.dp
+            shadowElevation = if (colors.isDark) 0.dp else 0.8.dp
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                        contentDescription = "Back",
-                        tint = Color(0xFF2582FF),
-                        modifier = Modifier.size(34.dp)
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            contentDescription = "Back",
+                            tint = colors.brightAccent,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                    Text(
+                        text = strings.settingsTitle,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    IconButton(onClick = {}, enabled = false) {}
                 }
-                Text(
-                    text = strings.settingsTitle,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                IconButton(onClick = {}, enabled = false) {
-                    // Balanced spacer
+                if (colors.isDark) {
+                    HorizontalDivider(thickness = 0.6.dp, color = colors.outlineVariant)
                 }
             }
         }
@@ -113,11 +112,12 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Grouped Toggles Card (Sounds, Vibration, Auto-Lock, Music)
+            // Sounds & Vibration Card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = colors.cardSurface
+                shape = RoundedCornerShape(16.dp),
+                color = colors.cardSurface,
+                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.7f))
             ) {
                 Column {
                     CleanSwitchRow(
@@ -131,26 +131,15 @@ fun SettingsScreen(
                         checked = settings.vibrationEnabled,
                         onCheckedChange = onToggleVibration
                     )
-                    GroupDivider()
-                    CleanSwitchRow(
-                        label = "Auto-Lock",
-                        checked = settings.autoLockDisabled,
-                        onCheckedChange = onToggleAutoLock
-                    )
-                    GroupDivider()
-                    CleanSwitchRow(
-                        label = strings.music,
-                        checked = settings.musicEnabled,
-                        onCheckedChange = onToggleMusic
-                    )
                 }
             }
 
-            // Appearance & Language Grouped Card
+            // Theme & Language Card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = colors.cardSurface
+                shape = RoundedCornerShape(16.dp),
+                color = colors.cardSurface,
+                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.7f))
             ) {
                 Column {
                     CleanNavRow(
@@ -193,10 +182,10 @@ fun SettingsScreen(
                                     showLanguageDialog = false
                                 },
                             shape = RoundedCornerShape(14.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else colors.cardSurface,
+                            color = if (selected) colors.pillSurface else colors.cardSurface,
                             border = BorderStroke(
                                 width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) Color(0xFF2582FF) else colors.outlineVariant
+                                color = if (selected) colors.brightAccent else colors.outlineVariant
                             )
                         ) {
                             Row(
@@ -214,7 +203,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                                     contentDescription = null,
-                                    tint = if (selected) Color(0xFF2582FF) else colors.secondaryText,
+                                    tint = if (selected) colors.brightAccent else colors.secondaryText,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -224,7 +213,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
-                    Text("Close")
+                    Text("Close", color = colors.brightAccent)
                 }
             }
         )
@@ -237,11 +226,12 @@ private fun CleanSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val colors = LocalArrowColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -255,9 +245,9 @@ private fun CleanSwitchRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF2B82F6),
+                checkedTrackColor = colors.brightAccent,
                 uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFE2E8F0),
+                uncheckedTrackColor = if (colors.isDark) Color(0xFF283956) else Color(0xFFE2E8F0),
                 uncheckedBorderColor = Color.Transparent
             )
         )
@@ -296,7 +286,7 @@ private fun CleanNavRow(
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = colors.secondaryText.copy(alpha = 0.6f),
+                tint = colors.secondaryText.copy(alpha = 0.65f),
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -309,6 +299,6 @@ private fun GroupDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(horizontal = 16.dp),
         thickness = 0.6.dp,
-        color = colors.outlineVariant.copy(alpha = 0.55f)
+        color = colors.outlineVariant.copy(alpha = 0.6f)
     )
 }

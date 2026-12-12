@@ -1,5 +1,6 @@
 package com.arrowpuzzle.offline.ui
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -10,14 +11,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arrowpuzzle.offline.data.AppThemeMode
 import com.arrowpuzzle.offline.ui.i18n.LocalAppStrings
 import com.arrowpuzzle.offline.ui.i18n.stringsFor
 import com.arrowpuzzle.offline.ui.screens.AboutGameScreen
-import com.arrowpuzzle.offline.ui.screens.AwardsScreen
 import com.arrowpuzzle.offline.ui.screens.DailyChallengeScreen
 import com.arrowpuzzle.offline.ui.screens.ExitConfirmationDialog
 import com.arrowpuzzle.offline.ui.screens.GameOverScreen
@@ -34,20 +37,27 @@ import com.arrowpuzzle.offline.ui.screens.SplashScreen
 import com.arrowpuzzle.offline.ui.screens.StatisticsScreen
 import com.arrowpuzzle.offline.ui.screens.ThemeSelectionScreen
 import com.arrowpuzzle.offline.ui.theme.ArrowPuzzleTheme
-import java.time.LocalDate
 
 @Composable
 fun ArrowPuzzleApp(
     viewModel: AppViewModel,
-    onUpdateKeepScreenOn: (Boolean) -> Unit,
     onExitApp: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = stringsFor(state.settings.language)
-    val todayEpoch = LocalDate.now().toEpochDay()
+    val isDarkTheme = state.settings.themeMode == AppThemeMode.DARK
+    val isBlueTopBannerRoute = state.route == AppRoute.DAILY_CHALLENGE
 
-    LaunchedEffect(state.settings.autoLockDisabled) {
-        onUpdateKeepScreenOn(state.settings.autoLockDisabled)
+    // Ensure status bar & navigation bar icons ALWAYS have high contrast on Main, Me, Daily, and Gameplay
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            // Dark status icons on light backgrounds (Main, Me, Gameplay, Settings); white status icons on Dark theme or Blue Daily Trophy banner
+            insetsController.isAppearanceLightStatusBars = !isDarkTheme && !isBlueTopBannerRoute
+            insetsController.isAppearanceLightNavigationBars = !isDarkTheme
+        }
     }
 
     BackHandler(enabled = state.route != AppRoute.SPLASH) {
@@ -70,7 +80,6 @@ fun ArrowPuzzleApp(
                         AppRoute.HOME -> HomeScreen(
                             currentLevel = state.settings.highestUnlockedLevel,
                             hasSavedSession = state.hasSavedSession,
-                            dailyCompletedToday = state.dailyRecords[todayEpoch]?.completed == true,
                             onContinuePlaying = viewModel::continuePlaying,
                             onPlayFresh = { viewModel.startLevel(state.settings.highestUnlockedLevel) },
                             onPlayTodayDaily = viewModel::startDailyChallenge,
@@ -85,18 +94,13 @@ fun ArrowPuzzleApp(
                         )
 
                         AppRoute.ME -> MeScreen(
-                            onOpenAwards = { viewModel.navigateTo(AppRoute.AWARDS) },
+                            stats = state.stats,
                             onOpenAchievements = { viewModel.navigateTo(AppRoute.STATISTICS) },
                             onOpenSettings = { viewModel.navigateTo(AppRoute.SETTINGS) },
                             onOpenLevels = { viewModel.navigateTo(AppRoute.LEVEL_SELECTION) },
                             onOpenHelp = { viewModel.navigateTo(AppRoute.HOW_TO_PLAY) },
                             onOpenAbout = { viewModel.navigateTo(AppRoute.ABOUT_GAME) },
                             onSelectBottomTab = viewModel::selectBottomTab
-                        )
-
-                        AppRoute.AWARDS -> AwardsScreen(
-                            dailyRecords = state.dailyRecords,
-                            onBack = viewModel::navigateBack
                         )
 
                         AppRoute.GAMEPLAY -> {
@@ -156,8 +160,6 @@ fun ArrowPuzzleApp(
                             onBack = viewModel::navigateBack,
                             onToggleSound = viewModel::toggleSound,
                             onToggleVibration = viewModel::toggleVibration,
-                            onToggleAutoLock = viewModel::toggleAutoLock,
-                            onToggleMusic = viewModel::toggleMusic,
                             onOpenThemeSelection = { viewModel.navigateTo(AppRoute.THEME_SELECTION) },
                             onSelectLanguage = viewModel::selectLanguage
                         )
@@ -191,7 +193,6 @@ fun ArrowPuzzleApp(
                     }
                 }
 
-                // Pause / Quick Menu Modal Overlay
                 if (state.showPauseOverlay && state.session != null && state.route == AppRoute.GAMEPLAY) {
                     PauseOverlay(
                         session = state.session!!,
@@ -202,7 +203,6 @@ fun ArrowPuzzleApp(
                     )
                 }
 
-                // Exit Confirmation Dialog on Main Home back press
                 if (state.showExitDialog && state.route == AppRoute.HOME) {
                     ExitConfirmationDialog(
                         onStay = viewModel::dismissExitDialog,

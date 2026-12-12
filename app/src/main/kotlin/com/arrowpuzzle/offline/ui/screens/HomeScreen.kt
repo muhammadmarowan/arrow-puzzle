@@ -3,6 +3,7 @@ package com.arrowpuzzle.offline.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,12 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -52,18 +53,16 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Screen 2: Main Home Tab matching the reference video:
- * - Soft embossed diagonal background arrows
- * - Floating sky-to-royal blue Daily Challenge card at top (Calendar star badge, date, Play pill)
- * - Centered bold "Arrow Puzzle" title (+ quick Levels pill)
- * - Large rounded blue CTA pill at bottom ("New Game" / "Continue" + "Level N")
- * - Bottom 3-tab bar (Main, Daily, Me)
+ * Redesigned Main Home Screen:
+ * - Crisp status-bar-safe layout in both Light & Dark themes
+ * - Redesigned Daily Challenge hero card (no green check tick, no "Replay" text — always sleek calendar crest, date, and clean "Play" CTA)
+ * - Centered bold "Arrow Puzzle" title + Unlimited Levels pill
+ * - Vibrant primary "New Game / Continue" button + Bottom 3-Tab Navigation
  */
 @Composable
 fun HomeScreen(
     currentLevel: Int,
     hasSavedSession: Boolean,
-    dailyCompletedToday: Boolean,
     onContinuePlaying: () -> Unit,
     onPlayFresh: () -> Unit,
     onPlayTodayDaily: (Long) -> Unit,
@@ -94,27 +93,27 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceAround
             ) {
-                // 1. Floating Blue Gradient Daily Challenge Card
+                // 1. Redesigned Sleek Daily Challenge Hero Card
                 DailyHeroCard(
                     dateText = todayFormatted,
-                    completed = dailyCompletedToday,
                     playLabel = strings.play,
+                    isDark = colors.isDark,
                     onClick = { onPlayTodayDaily(today.toEpochDay()) }
                 )
 
-                // 2. Centered Brand Title + Quick Levels Map Pill
+                // 2. Centered Brand Title + Unlimited Levels Pill
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
                         text = strings.appTitle,
                         style = MaterialTheme.typography.displayLarge.copy(
-                            fontSize = 33.sp,
+                            fontSize = 34.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.5).sp
                         ),
-                        color = if (colors.isDark) MaterialTheme.colorScheme.onSurface else Color(0xFF283747)
+                        color = if (colors.isDark) MaterialTheme.colorScheme.onSurface else Color(0xFF1E2D45)
                     )
 
                     Surface(
@@ -122,24 +121,24 @@ fun HomeScreen(
                             .clip(RoundedCornerShape(999.dp))
                             .clickable(onClick = onOpenLevelSelection),
                         shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                        color = colors.pillSurface,
                         border = BorderStroke(1.dp, colors.outlineVariant)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.GridView,
                                 contentDescription = null,
-                                tint = Color(0xFF2582FF),
+                                tint = colors.brightAccent,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = "${strings.levelsTitle} • Lv. $currentLevel",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.pillContent
                             )
                         }
                     }
@@ -164,8 +163,8 @@ fun HomeScreen(
 @Composable
 private fun DailyHeroCard(
     dateText: String,
-    completed: Boolean,
     playLabel: String,
+    isDark: Boolean,
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -176,55 +175,73 @@ private fun DailyHeroCard(
         label = "dailyCardScale"
     )
 
+    val gradientColors = if (isDark) {
+        listOf(Color(0xFF2B7FFF), Color(0xFF0E56CC))
+    } else {
+        listOf(Color(0xFF5CB5FF), Color(0xFF147DF5))
+    }
+
     Box(
         modifier = Modifier
-            .width(210.dp)
+            .width(216.dp)
             .scale(scale)
             .shadow(
                 elevation = 16.dp,
-                shape = RoundedCornerShape(22.dp),
-                ambientColor = Color(0xFF1582F8).copy(alpha = 0.35f),
-                spotColor = Color(0xFF1582F8).copy(alpha = 0.35f)
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = Color(0xFF1582F8).copy(alpha = 0.36f),
+                spotColor = Color(0xFF1582F8).copy(alpha = 0.36f)
             )
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF63B8FF), Color(0xFF1283F8))
-                )
-            )
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(colors = gradientColors))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
-            .padding(vertical = 22.dp, horizontal = 18.dp),
-        contentAlignment = Alignment.Center
     ) {
+        // Subtle decorative glass sheen circles inside the card
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.10f),
+                radius = size.width * 0.42f,
+                center = Offset(size.width * 0.88f, size.height * 0.12f)
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.07f),
+                radius = size.width * 0.30f,
+                center = Offset(size.width * 0.12f, size.height * 0.88f)
+            )
+        }
+
         Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 22.dp, horizontal = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Golden Calendar-Star Badge
+            // Sleek Golden Calendar Crest Icon (clean & consistent — never turns into a green check)
             Surface(
-                modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(13.dp),
-                color = Color(0xFFFFB81C),
-                shadowElevation = 3.dp
+                modifier = Modifier.size(50.dp),
+                shape = RoundedCornerShape(15.dp),
+                color = Color.White.copy(alpha = 0.20f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.32f))
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xFFFFFDF7)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (completed) Icons.Rounded.CheckCircle else Icons.Rounded.Star,
-                        contentDescription = null,
-                        tint = if (completed) Color(0xFF22C55E) else Color(0xFFFFB81C),
-                        modifier = Modifier.size(24.dp)
-                    )
+                Box(contentAlignment = Alignment.Center) {
+                    Surface(
+                        modifier = Modifier.size(36.dp),
+                        shape = CircleShape,
+                        color = Color(0xFFFFBE2E)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = null,
+                                tint = Color(0xFF422006),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -233,33 +250,35 @@ private fun DailyHeroCard(
             Text(
                 text = "DAILY CHALLENGE",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    letterSpacing = 0.8.sp,
-                    fontSize = 11.sp
+                    letterSpacing = 1.0.sp,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
                 ),
-                color = Color.White.copy(alpha = 0.78f)
+                color = Color.White.copy(alpha = 0.82f)
             )
 
             Text(
                 text = dateText,
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 19.sp
+                    fontSize = 20.sp
                 ),
                 color = Color.White
             )
 
             Spacer(Modifier.height(2.dp))
 
-            // Translucent inner Play pill
+            // Crisp translucent Play CTA pill
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = Color.White.copy(alpha = 0.24f)
+                color = Color.White,
+                shadowElevation = 2.dp
             ) {
                 Text(
-                    text = if (completed) "Replay" else playLabel,
+                    text = playLabel,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White,
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
+                    color = Color(0xFF1476F2),
+                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp)
                 )
             }
         }
@@ -294,7 +313,7 @@ private fun PrimaryLevelLaunchButton(
             .clip(RoundedCornerShape(999.dp))
             .background(
                 Brush.horizontalGradient(
-                    listOf(Color(0xFF2D88FF), Color(0xFF1F78F2))
+                    listOf(Color(0xFF2E8AFF), Color(0xFF1B74F0))
                 )
             )
             .clickable(
@@ -316,7 +335,7 @@ private fun PrimaryLevelLaunchButton(
             Text(
                 text = levelSubtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.80f)
+                color = Color.White.copy(alpha = 0.82f)
             )
         }
     }

@@ -1,9 +1,8 @@
 package com.arrowpuzzle.offline.data
 
 enum class AppThemeMode(val id: String, val title: String, val subtitle: String) {
-    LIGHT("light", "Light Theme", "Crisp white & navy"),
-    DARK("dark", "Dark Theme", "Deep midnight navy"),
-    BLUE("blue", "Blue Theme", "Soft sky blue canvas");
+    LIGHT("light", "Light Theme", "Clean white & deep navy"),
+    DARK("dark", "Dark Theme", "Obsidian midnight & luminous blue");
 
     companion object {
         fun fromId(id: String?): AppThemeMode =
@@ -27,8 +26,6 @@ enum class AppLanguage(val code: String, val displayName: String) {
 data class UserSettings(
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
-    val musicEnabled: Boolean = false,
-    val autoLockDisabled: Boolean = false,
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val hintsAvailable: Int = 3,

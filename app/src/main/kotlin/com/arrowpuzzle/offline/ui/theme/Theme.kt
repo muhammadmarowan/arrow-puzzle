@@ -15,9 +15,13 @@ data class ArrowExtendedColors(
     val isDark: Boolean,
     val backgroundTop: Color,
     val backgroundBottom: Color,
+    val groupedBackground: Color,
     val cardSurface: Color,
+    val pillSurface: Color,
+    val pillContent: Color,
     val boardFrameBg: Color,
     val boardCanvasBg: Color,
+    val gridDotColor: Color,
     val gridCellFill: Color,
     val gridCellBorder: Color,
     val arrowPrimary: Color,
@@ -40,10 +44,14 @@ data class ArrowExtendedColors(
 private val LightExtended = ArrowExtendedColors(
     isDark = false,
     backgroundTop = SurfaceWhite,
-    backgroundBottom = LightBlue,
+    backgroundBottom = Color(0xFFF2F7FF),
+    groupedBackground = GroupedLightBg,
     cardSurface = SurfaceWhite,
+    pillSurface = Color(0xFFF1F5FB),
+    pillContent = Color(0xFF334155),
     boardFrameBg = Color(0x80EAF3FF),
     boardCanvasBg = SurfaceWhite,
+    gridDotColor = Color(0xFFCBD5E4),
     gridCellFill = Color(0xB3EAF3FF),
     gridCellBorder = Color(0x80D3E4FE),
     arrowPrimary = PrimaryNavy,
@@ -65,60 +73,38 @@ private val LightExtended = ArrowExtendedColors(
 
 private val DarkExtended = ArrowExtendedColors(
     isDark = true,
-    backgroundTop = DarkSurface,
-    backgroundBottom = Color(0xFF0E233B),
-    cardSurface = DarkSurfaceLow,
-    boardFrameBg = DarkSurfaceContainer,
-    boardCanvasBg = Color(0xFF102238),
-    gridCellFill = Color(0xFF1C3554),
-    gridCellBorder = Color(0xFF2B486B),
-    arrowPrimary = DarkOnSurface,
-    arrowSecondary = BrightBlue,
-    brightAccent = Color(0xFF389BFF),
-    secondaryText = DarkOnSurfaceVariant,
-    outlineVariant = DarkOutlineVariant,
-    success = SuccessGreen,
-    successContainer = Color(0xFF133A22),
-    onSuccessContainer = Color(0xFFA7F3C0),
-    warning = WarningAmber,
-    warningContainer = Color(0xFF3E2908),
-    onWarningContainer = Color(0xFFFDE6B8),
-    error = ErrorRed,
-    errorText = Color(0xFFFCA5A5),
-    errorContainer = Color(0xFF42171B),
-    onErrorContainer = Color(0xFFFECACA)
-)
-
-private val BlueExtended = ArrowExtendedColors(
-    isDark = false,
-    backgroundTop = BlueCanvasSurface,
-    backgroundBottom = Color(0xFFD4E7FF),
-    cardSurface = BlueCanvasCard,
-    boardFrameBg = Color(0xCCDCEBFF),
-    boardCanvasBg = Color(0xFFF4F9FF),
-    gridCellFill = Color(0xFFD7E8FF),
-    gridCellBorder = Color(0xFFBDD8FC),
-    arrowPrimary = PrimaryNavy,
-    arrowSecondary = SecondaryBlue,
-    brightAccent = BrightBlue,
-    secondaryText = OnSurfaceVariant,
-    outlineVariant = BlueCanvasOutline,
-    success = SuccessGreen,
-    successContainer = SuccessContainer,
-    onSuccessContainer = OnSuccessContainer,
-    warning = WarningAmber,
-    warningContainer = WarningContainer,
-    onWarningContainer = OnWarningContainer,
-    error = ErrorRed,
-    errorText = ErrorText,
-    errorContainer = ErrorContainer,
-    onErrorContainer = OnErrorContainer
+    backgroundTop = DarkBackground,
+    backgroundBottom = Color(0xFF0C1424),
+    groupedBackground = DarkGroupedBg,
+    cardSurface = DarkCardSurface,
+    pillSurface = DarkPillSurface,
+    pillContent = Color(0xFFD8E6FA),
+    boardFrameBg = DarkElevatedSurface,
+    boardCanvasBg = DarkBackground,
+    gridDotColor = DarkGridDot,
+    gridCellFill = Color(0xFF17253D),
+    gridCellBorder = DarkOutline,
+    arrowPrimary = DarkArrowStationary,
+    arrowSecondary = DarkArrowActive,
+    brightAccent = DarkArrowActive,
+    secondaryText = DarkSecondaryText,
+    outlineVariant = DarkOutline,
+    success = Color(0xFF22C55E),
+    successContainer = Color(0xFF0F2E1D),
+    onSuccessContainer = Color(0xFF86EFAC),
+    warning = Color(0xFFFBBF24),
+    warningContainer = Color(0xFF332309),
+    onWarningContainer = Color(0xFFFDE68A),
+    error = Color(0xFFFF4D6A),
+    errorText = Color(0xFFFDA4AF),
+    errorContainer = Color(0xFF38121D),
+    onErrorContainer = Color(0xFFFECDD3)
 )
 
 val LocalArrowColors = staticCompositionLocalOf { LightExtended }
 
 private val LightScheme = lightColorScheme(
-    primary = PrimaryNavy,
+    primary = BrightBlue,
     onPrimary = SurfaceWhite,
     primaryContainer = LightBlue,
     onPrimaryContainer = PrimaryNavy,
@@ -129,7 +115,7 @@ private val LightScheme = lightColorScheme(
     background = SurfaceWhite,
     onBackground = PrimaryNavy,
     surface = SurfaceWhite,
-    onSurface = PrimaryNavy,
+    onSurface = Color(0xFF12203A),
     surfaceVariant = SurfaceContainer,
     onSurfaceVariant = OnSurfaceVariant,
     outline = Outline,
@@ -141,49 +127,26 @@ private val LightScheme = lightColorScheme(
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = BrightBlue,
+    primary = DarkArrowActive,
     onPrimary = SurfaceWhite,
-    primaryContainer = DarkSurfaceContainer,
+    primaryContainer = DarkElevatedSurface,
     onPrimaryContainer = DarkOnSurface,
-    secondary = Color(0xFF389BFF),
-    onSecondary = Color(0xFF001A40),
-    secondaryContainer = DarkSurfaceContainerHigh,
+    secondary = DarkArrowActive,
+    onSecondary = Color(0xFF041326),
+    secondaryContainer = DarkPillSurface,
     onSecondaryContainer = DarkOnSurface,
-    background = DarkSurface,
+    background = DarkBackground,
     onBackground = DarkOnSurface,
-    surface = DarkSurfaceLow,
+    surface = DarkCardSurface,
     onSurface = DarkOnSurface,
-    surfaceVariant = DarkSurfaceContainer,
-    onSurfaceVariant = DarkOnSurfaceVariant,
-    outline = Color(0xFF567396),
-    outlineVariant = DarkOutlineVariant,
-    error = ErrorRed,
+    surfaceVariant = DarkElevatedSurface,
+    onSurfaceVariant = DarkSecondaryText,
+    outline = Color(0xFF475E82),
+    outlineVariant = DarkOutline,
+    error = Color(0xFFFF4D6A),
     onError = SurfaceWhite,
-    errorContainer = Color(0xFF42171B),
-    onErrorContainer = Color(0xFFFECACA)
-)
-
-private val BlueScheme = lightColorScheme(
-    primary = PrimaryNavy,
-    onPrimary = SurfaceWhite,
-    primaryContainer = BlueCanvasContainer,
-    onPrimaryContainer = PrimaryNavy,
-    secondary = SecondaryBlue,
-    onSecondary = SurfaceWhite,
-    secondaryContainer = Color(0xFFC5DEFF),
-    onSecondaryContainer = OnSecondaryContainer,
-    background = BlueCanvasSurface,
-    onBackground = PrimaryNavy,
-    surface = BlueCanvasCard,
-    onSurface = PrimaryNavy,
-    surfaceVariant = BlueCanvasContainer,
-    onSurfaceVariant = OnSurfaceVariant,
-    outline = Outline,
-    outlineVariant = BlueCanvasOutline,
-    error = ErrorRed,
-    onError = SurfaceWhite,
-    errorContainer = ErrorContainer,
-    onErrorContainer = OnErrorContainer
+    errorContainer = Color(0xFF38121D),
+    onErrorContainer = Color(0xFFFECDD3)
 )
 
 @Composable
@@ -194,12 +157,10 @@ fun ArrowPuzzleTheme(
     val scheme = when (themeMode) {
         AppThemeMode.LIGHT -> LightScheme
         AppThemeMode.DARK -> DarkScheme
-        AppThemeMode.BLUE -> BlueScheme
     }
     val extended = when (themeMode) {
         AppThemeMode.LIGHT -> LightExtended
         AppThemeMode.DARK -> DarkExtended
-        AppThemeMode.BLUE -> BlueExtended
     }
 
     CompositionLocalProvider(LocalArrowColors provides extended) {

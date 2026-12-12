@@ -1,7 +1,6 @@
 package com.arrowpuzzle.offline.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,35 +13,50 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.arrowpuzzle.offline.data.LevelRecord
 import com.arrowpuzzle.offline.data.OverallStats
-import com.arrowpuzzle.offline.ui.components.StitchElevatedCard
 import com.arrowpuzzle.offline.ui.components.StitchTopBar
 import com.arrowpuzzle.offline.ui.components.formatNumber
-import com.arrowpuzzle.offline.ui.i18n.LocalAppStrings
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
 
-/** Screen 9: Statistics Screen matching Stitch design. */
+private data class AchievementDef(
+    val title: String,
+    val description: String,
+    val progress: Int,
+    val target: Int,
+    val icon: ImageVector,
+    val accent: Color
+) {
+    val unlocked: Boolean get() = progress >= target
+    val ratio: Float get() = (progress.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+}
+
+/** Redesigned Achievements & Statistics Screen with pro Light & Dark styling. */
 @Composable
 fun StatisticsScreen(
     stats: OverallStats,
@@ -50,197 +64,142 @@ fun StatisticsScreen(
     onBack: () -> Unit
 ) {
     val colors = LocalArrowColors.current
-    val strings = LocalAppStrings.current
 
-    // Dynamic milestone target (next multiple of 100) so endless levels always show meaningful progress
-    val milestoneTarget = ((stats.levelsCompleted / 100) + 1) * 100
-    val completionRatio = (stats.levelsCompleted.toFloat() / milestoneTarget.toFloat()).coerceIn(0f, 1f)
-    val completionPercent = (completionRatio * 100f).toInt()
+    val achievements = remember(stats, levelRecords) {
+        listOf(
+            AchievementDef(
+                title = "First Clear",
+                description = "Complete your very first puzzle level",
+                progress = stats.levelsCompleted,
+                target = 1,
+                icon = Icons.Rounded.Bolt,
+                accent = Color(0xFF3B82F6)
+            ),
+            AchievementDef(
+                title = "Pathfinder",
+                description = "Solve 10 procedural arrow puzzles",
+                progress = stats.levelsCompleted,
+                target = 10,
+                icon = Icons.Rounded.Extension,
+                accent = Color(0xFF10B981)
+            ),
+            AchievementDef(
+                title = "Labyrinth Architect",
+                description = "Solve 25 sculpted board shapes",
+                progress = stats.levelsCompleted,
+                target = 25,
+                icon = Icons.Rounded.AutoAwesome,
+                accent = Color(0xFF8B5CF6)
+            ),
+            AchievementDef(
+                title = "Grandmaster",
+                description = "Complete 50 unlimited puzzle levels",
+                progress = stats.levelsCompleted,
+                target = 50,
+                icon = Icons.Rounded.WorkspacePremium,
+                accent = Color(0xFFF59E0B)
+            ),
+            AchievementDef(
+                title = "Star Collector",
+                description = "Earn 30 stars across completed levels",
+                progress = stats.totalStars,
+                target = 30,
+                icon = Icons.Rounded.Star,
+                accent = Color(0xFFEAB308)
+            ),
+            AchievementDef(
+                title = "Daily Dedication",
+                description = "Reach a 3-day Daily Challenge streak",
+                progress = stats.dailyStreak,
+                target = 3,
+                icon = Icons.Rounded.LocalFireDepartment,
+                accent = Color(0xFFF43F5E)
+            )
+        )
+    }
 
-    val pack1Solved = (1..20).count { it in levelRecords }
-    val pack2Solved = (21..50).count { it in levelRecords }
-    val pack3Solved = (51..100).count { it in levelRecords }
+    val unlockedCount = achievements.count { it.unlocked }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.groupedBackground)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         StitchTopBar(
-            title = "Achievements & Stats",
+            title = "Achievements",
             onBack = onBack
         )
 
-        // Completion Ring Hero Card
-        StitchElevatedCard(
+        // Hero Crest Summary Card
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            cornerRadiusDp = 28
+            shape = RoundedCornerShape(22.dp),
+            color = colors.cardSurface,
+            border = BorderStroke(1.dp, colors.outlineVariant)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                AchievementCrestBadge(modifier = Modifier.size(64.dp))
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "MILESTONE PROGRESS",
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Text(
-                        text = "$completionPercent%",
-                        style = MaterialTheme.typography.displayMedium,
+                        text = "$unlockedCount of ${achievements.size} Unlocked",
+                        style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "${stats.levelsCompleted} of $milestoneTarget levels solved",
+                        text = "${stats.levelsCompleted} Levels Solved • Best Score ${formatNumber(stats.bestScore)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.secondaryText
                     )
                 }
-
-                Box(
-                    modifier = Modifier.size(92.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val trackColor = MaterialTheme.colorScheme.primaryContainer
-                    val arcColor = colors.brightAccent
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-                        drawArc(
-                            color = trackColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = stroke
-                        )
-                        drawArc(
-                            color = arcColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f * completionRatio.coerceAtLeast(0.03f),
-                            useCenter = false,
-                            style = stroke
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.EmojiEvents,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
             }
         }
 
-        // Key Metrics 2-Column Grid
+        // Quick Stats Strip
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            StatMetricCard(
-                icon = Icons.Rounded.CheckCircle,
+            MiniStatCard(
                 value = stats.levelsCompleted.toString(),
-                label = "Levels Completed",
+                label = "Levels Solved",
                 modifier = Modifier.weight(1f)
             )
-            StatMetricCard(
-                icon = Icons.Rounded.Extension,
-                value = stats.puzzlesPlayed.toString(),
-                label = "Puzzles Played",
+            MiniStatCard(
+                value = stats.totalStars.toString(),
+                label = "Total Stars",
+                modifier = Modifier.weight(1f)
+            )
+            MiniStatCard(
+                value = "${stats.dailyStreak}d",
+                label = "Daily Streak",
                 modifier = Modifier.weight(1f)
             )
         }
 
-        // Best Score Card
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.cardSurface,
-            border = BorderStroke(1.dp, colors.outlineVariant),
-            shadowElevation = 1.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colors.warningContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = colors.onWarningContainer,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "Best Score",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (stats.bestScoreLevel > 0) "Achieved on Level ${stats.bestScoreLevel}" else "Complete a level to record",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.secondaryText
-                        )
-                    }
-                }
-                Text(
-                    text = formatNumber(stats.bestScore),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-
-        // Pack Breakdown Bars
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.cardSurface,
-            border = BorderStroke(1.dp, colors.outlineVariant)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = "Pack Progress",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                PackProgressRow("Foundations (1–20)", pack1Solved, 20)
-                PackProgressRow("Intersections (21–50)", pack2Solved, 30)
-                PackProgressRow("Masterworks (51–100)", pack3Solved, 50)
+        // Unlockable Achievement Cards
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            achievements.forEach { item ->
+                AchievementRowCard(item)
             }
         }
     }
 }
 
 @Composable
-private fun StatMetricCard(
-    icon: ImageVector,
+private fun MiniStatCard(
     value: String,
     label: String,
     modifier: Modifier = Modifier
@@ -248,37 +207,23 @@ private fun StatMetricCard(
     val colors = LocalArrowColors.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = colors.cardSurface,
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        shadowElevation = 1.dp
+        border = BorderStroke(1.dp, colors.outlineVariant)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = colors.brightAccent
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = colors.secondaryText
             )
         }
@@ -286,43 +231,97 @@ private fun StatMetricCard(
 }
 
 @Composable
-private fun PackProgressRow(
-    title: String,
-    done: Int,
-    total: Int
-) {
+private fun AchievementRowCard(item: AchievementDef) {
     val colors = LocalArrowColors.current
-    val frac = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.cardSurface,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (item.unlocked) item.accent.copy(alpha = 0.45f) else colors.outlineVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "$done / $total",
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.secondaryText
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer)
-        ) {
-            if (frac > 0f) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(13.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(
+                                if (item.unlocked) item.accent.copy(alpha = 0.18f)
+                                else colors.pillSurface
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = null,
+                            tint = if (item.unlocked) item.accent else colors.secondaryText.copy(alpha = 0.55f),
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = item.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.secondaryText
+                        )
+                    }
+                }
+
+                Icon(
+                    imageVector = if (item.unlocked) Icons.Rounded.CheckCircle else Icons.Rounded.Lock,
+                    contentDescription = null,
+                    tint = if (item.unlocked) colors.success else colors.secondaryText.copy(alpha = 0.4f),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            // Progress bar + counter
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(frac)
-                        .height(8.dp)
+                        .weight(1f)
+                        .height(6.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(colors.brightAccent)
+                        .background(colors.pillSurface)
+                ) {
+                    if (item.ratio > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(item.ratio)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (item.unlocked) item.accent else colors.brightAccent)
+                        )
+                    }
+                }
+                Text(
+                    text = "${minOf(item.progress, item.target)}/${item.target}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.secondaryText
                 )
             }
         }

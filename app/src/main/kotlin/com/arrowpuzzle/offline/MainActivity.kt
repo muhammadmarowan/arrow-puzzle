@@ -1,8 +1,9 @@
 package com.arrowpuzzle.offline
 
+import android.graphics.Color
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModelProvider
@@ -20,7 +21,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Default explicitly to crisp dark status bar icons over light background; ArrowPuzzleApp updates dynamically for Dark theme & blue headers
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        )
 
         soundEngine = SoundEngine(applicationContext)
         val repository = OfflineGameRepository(
@@ -35,13 +40,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             ArrowPuzzleApp(
                 viewModel = viewModel,
-                onUpdateKeepScreenOn = { keepOn ->
-                    if (keepOn) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    }
-                },
                 onExitApp = { finish() }
             )
         }

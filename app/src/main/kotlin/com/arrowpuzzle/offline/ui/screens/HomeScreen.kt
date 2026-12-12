@@ -86,19 +86,6 @@ fun HomeScreen(
         today.format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault()))
     }
 
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    val entranceAlpha by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(260, easing = FastOutSlowInEasing),
-        label = "homeEntranceAlpha"
-    )
-    val entranceOffset by animateFloatAsState(
-        targetValue = if (entered) 0f else 18f,
-        animationSpec = tween(280, easing = FastOutSlowInEasing),
-        label = "homeEntranceOffset"
-    )
-
     Box(modifier = Modifier.fillMaxSize()) {
         EmbossedArrowsBackground()
 
@@ -111,11 +98,7 @@ fun HomeScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 20.dp)
-                    .graphicsLayer {
-                        alpha = entranceAlpha
-                        translationY = entranceOffset
-                    },
+                    .padding(horizontal = 28.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceAround
             ) {

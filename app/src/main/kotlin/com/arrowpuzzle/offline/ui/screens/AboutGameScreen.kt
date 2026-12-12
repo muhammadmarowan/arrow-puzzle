@@ -3,27 +3,39 @@ package com.arrowpuzzle.offline.ui.screens
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +49,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
@@ -45,6 +60,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,11 +72,12 @@ import com.arrowpuzzle.offline.ui.i18n.LocalAppStrings
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
 
 /**
- * Redesigned About Game Screen:
- * - Logo + exact "Arrow Puzzle" title ONLY (no "Offline", no version line, no 100% Zero Ads pill, no Credits)
- * - Developer Card: Developer's GitHub profile picture, name, handle, and GitHub icon on the far right -> opens GitHub profile directly
- * - Open-Source Project Card
- * - "More from Developer" section: dynamically lists developer's GitHub apps (with App Icon, Name, Description, and "Get App" button -> opens Releases download page)
+ * Redesigned Pro About Game Screen:
+ * - Sculpted Brand Showcase Hero Card with official logo, exact "Arrow Puzzle" title,
+ *   and 3-column game capability highlights (48 Shapes • ∞ Levels • 5 Languages)
+ * - Elevated Developer Profile Card with GitHub avatar, handle, and direct GitHub mark CTA on the far right
+ * - Interactive Open-Source Repository Card with MIT License badge & source link
+ * - "MORE FROM DEVELOPER" app showcase cards with icons, descriptions, and gradient "Get App" buttons
  */
 @Composable
 fun AboutGameScreen(
@@ -94,8 +111,8 @@ fun AboutGameScreen(
             .background(colors.groupedBackground)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         StitchTopBar(
@@ -103,49 +120,136 @@ fun AboutGameScreen(
             onBack = onBack
         )
 
-        // 1. Clean Brand Identity: Icon + "Arrow Puzzle" ONLY
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(top = 8.dp)
+        // 1. Sculpted Brand Identity Showcase Card ("Arrow Puzzle" ONLY — no Offline suffix, no version text, no Zero Ads pill)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = colors.cardSurface,
+            border = BorderStroke(1.dp, colors.outlineVariant)
         ) {
-            Surface(
-                modifier = Modifier.size(96.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = colors.cardSurface,
-                border = BorderStroke(1.dp, colors.outlineVariant),
-                shadowElevation = 6.dp
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_app_logo),
-                    contentDescription = "Arrow Puzzle Logo",
+            Box(modifier = Modifier.fillMaxWidth()) {
+                // Soft top ambient radial sheen
+                Canvas(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                )
+                        .fillMaxWidth()
+                        .height(140.dp)
+                ) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                colors.brightAccent.copy(alpha = if (colors.isDark) 0.18f else 0.10f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.5f, 0f),
+                            radius = size.width * 0.65f
+                        ),
+                        radius = size.width * 0.65f,
+                        center = Offset(size.width * 0.5f, 0f)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.size(92.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.2.dp, colors.outlineVariant),
+                        shadowElevation = if (colors.isDark) 0.dp else 6.dp
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_app_logo),
+                            contentDescription = "Arrow Puzzle Logo",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(24.dp))
+                        )
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Arrow Puzzle",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 24.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Procedural Logic Labyrinth Puzzle",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.secondaryText,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 2.dp),
+                        thickness = 0.7.dp,
+                        color = colors.outlineVariant.copy(alpha = 0.7f)
+                    )
+
+                    // 3-Column Feature Highlight Strip
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AboutHighlightMetric(value = "48", label = "Board Shapes")
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(28.dp)
+                                .background(colors.outlineVariant.copy(alpha = 0.7f))
+                        )
+                        AboutHighlightMetric(value = "∞", label = "Levels")
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(28.dp)
+                                .background(colors.outlineVariant.copy(alpha = 0.7f))
+                        )
+                        AboutHighlightMetric(value = "5", label = "Languages")
+                    }
+                }
             }
-            Text(
-                text = "Arrow Puzzle",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
         }
 
-        // 2. Developer Card (GitHub Avatar + Name + GitHub Mark on Far Right -> Opens Profile)
+        // 2. Developer Card (GitHub Avatar + Name + Handle + GitHub Mark on Far Right -> Opens Profile)
+        val devInteraction = remember { MutableInteractionSource() }
+        val devPressed by devInteraction.collectIsPressedAsState()
+        val devScale by animateFloatAsState(
+            targetValue = if (devPressed) 0.98f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            label = "devCardScale"
+        )
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .clickable { openUrl(GitHubService.DEVELOPER_PROFILE_URL) },
-            shape = RoundedCornerShape(20.dp),
+                .scale(devScale)
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(
+                    interactionSource = devInteraction,
+                    indication = null,
+                    onClick = { openUrl(GitHubService.DEVELOPER_PROFILE_URL) }
+                ),
+            shape = RoundedCornerShape(22.dp),
             color = colors.cardSurface,
             border = BorderStroke(1.dp, colors.outlineVariant)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 15.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -154,10 +258,13 @@ fun AboutGameScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
-                        modifier = Modifier.size(52.dp),
-                        shape = CircleShape,
-                        border = BorderStroke(1.5.dp, colors.brightAccent.copy(alpha = 0.55f))
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .border(2.dp, colors.brightAccent.copy(alpha = 0.65f), CircleShape)
+                            .padding(2.dp)
+                            .clip(CircleShape)
                     ) {
                         if (remoteAvatar != null) {
                             Image(
@@ -179,12 +286,18 @@ fun AboutGameScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = "DEVELOPER",
-                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                letterSpacing = 0.9.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = colors.brightAccent
                         )
                         Text(
                             text = GitHubService.DEVELOPER_NAME,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp
+                            ),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -198,7 +311,7 @@ fun AboutGameScreen(
                 // GitHub Icon Button on the Far Right
                 Surface(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .clickable { openUrl(GitHubService.DEVELOPER_PROFILE_URL) },
                     shape = CircleShape,
@@ -215,30 +328,50 @@ fun AboutGameScreen(
             }
         }
 
-        // 3. Open-Source Project Card
+        // 3. Redesigned Open-Source Project Card
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .clickable { openUrl(GitHubService.CURRENT_REPO_URL) },
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(22.dp),
             color = colors.cardSurface,
             border = BorderStroke(1.dp, colors.outlineVariant)
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Open-Source Project",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.brightAccent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Code,
+                                contentDescription = null,
+                                tint = colors.brightAccent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Text(
+                            text = "Open-Source Project",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = colors.pillSurface,
@@ -246,21 +379,39 @@ fun AboutGameScreen(
                     ) {
                         Text(
                             text = "MIT License",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = colors.pillContent,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
+
                 Text(
-                    text = "Built with Kotlin & Jetpack Compose, featuring deterministic procedural labyrinth generation and smooth vector canvas physics.",
+                    text = "Crafted natively in Kotlin & Jetpack Compose with an array-backed Onion-Peeling labyrinth generator, topological cycle-free solver, procedural PCM audio, and 60/120Hz vector physics.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.secondaryText
                 )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = "View Source Repository",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = colors.brightAccent
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = colors.brightAccent,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             }
         }
 
-        // 4. "More from Developer" Section
+        // 4. "MORE FROM DEVELOPER" Section
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -282,6 +433,31 @@ fun AboutGameScreen(
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun AboutHighlightMetric(
+    value: String,
+    label: String
+) {
+    val colors = LocalArrowColors.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(1.dp)
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+            color = colors.brightAccent
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.secondaryText
+        )
     }
 }
 
@@ -307,7 +483,6 @@ private fun DeveloperAppCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            // App Icon
             Surface(
                 modifier = Modifier.size(54.dp),
                 shape = RoundedCornerShape(14.dp),
@@ -344,7 +519,6 @@ private fun DeveloperAppCard(
                 }
             }
 
-            // App Name & Description
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -365,16 +539,19 @@ private fun DeveloperAppCard(
                 )
             }
 
-            // "Get App" CTA Pill -> Opens Download / Releases Section
-            Surface(
+            Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .clickable(onClick = onGetApp),
-                shape = RoundedCornerShape(999.dp),
-                color = colors.brightAccent
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF338FFF), Color(0xFF1972EE))
+                        )
+                    )
+                    .clickable(onClick = onGetApp)
+                    .padding(horizontal = 13.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {

@@ -43,6 +43,7 @@ import com.arrowpuzzle.offline.engine.PuzzleLevel
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -438,6 +439,24 @@ fun PuzzleBoardCanvas(
                         strokeScale = tapPop,
                         headScale = tapPop
                     )
+                }
+
+                // Subtle launch micro-sparks at the arrow's tail launch node (0..0.48)
+                if (rawProgress < 0.48f) {
+                    val sp = rawProgress / 0.48f
+                    val launchOrigin = layout.centerOf(arrow.tail)
+                    val sparkAlpha = (1f - sp) * 0.65f
+                    for (k in 0 until 5) {
+                        val ang = Math.toRadians(k * 72.0 + arrowId * 23.0)
+                        val dist = layout.cellSize * (0.14f + sp * 0.46f)
+                        val sx = launchOrigin.x + (dist * cos(ang)).toFloat()
+                        val sy = launchOrigin.y + (dist * sin(ang)).toFloat()
+                        drawCircle(
+                            color = activeBlueColor.copy(alpha = sparkAlpha),
+                            radius = (layout.cellSize * 0.055f * (1f - sp * 0.5f)).coerceIn(1.2f, 3.6f),
+                            center = Offset(sx, sy)
+                        )
+                    }
                 }
             }
 

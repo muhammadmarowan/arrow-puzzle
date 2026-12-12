@@ -88,35 +88,19 @@ fun BottomTabNavigationBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 7.dp),
+                    .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MainBottomTab.entries.forEach { tab ->
                     val selected = tab == selectedTab
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val pressed by interactionSource.collectIsPressedAsState()
-                    val tabScale by animateFloatAsState(
-                        targetValue = when {
-                            pressed -> 0.90f
-                            selected -> 1.04f
-                            else -> 1f
-                        },
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "tabScale_${tab.name}"
-                    )
-                    val tint by animateColorAsState(
-                        targetValue = if (selected) activeColor else inactiveColor,
-                        animationSpec = tween(180),
-                        label = "tabTint_${tab.name}"
-                    )
+                    val tint = if (selected) activeColor else inactiveColor
 
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .scale(tabScale)
                             .clickable(
-                                interactionSource = interactionSource,
+                                interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = { onSelectTab(tab) }
                             )
@@ -124,18 +108,11 @@ fun BottomTabNavigationBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(22.dp)
-                                .height(2.5.dp)
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(if (selected) activeColor else Color.Transparent)
-                        )
                         Icon(
                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = tab.label,
                             tint = tint,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(25.dp)
                         )
                         Text(
                             text = tab.label,

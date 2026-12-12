@@ -148,6 +148,28 @@ fun GameplayScreen(
 
     val remainingCount = (session.totalArrows - session.clearedCount).coerceAtLeast(0)
     val isCompleted = session.status == GameStatus.COMPLETED || remainingCount == 0
+    val clearRatio = if (session.totalArrows > 0) {
+        (session.clearedCount.toFloat() / session.totalArrows.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    val animatedClearRatio by animateFloatAsState(
+        targetValue = clearRatio,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "boardClearProgress"
+    )
+
+    // Track clean consecutive arrow-clear streak on the active board
+    var cleanStreak by remember(session.level.seed) { mutableIntStateOf(0) }
+    var lastObservedCleared by remember(session.level.seed) { mutableIntStateOf(session.clearedCount) }
+    var lastObservedBlocked by remember(session.level.seed) { mutableIntStateOf(session.blockedEventCounter) }
+    LaunchedEffect(session.clearedCount, session.blockedEventCounter) {
+        if (session.blockedEventCounter > lastObservedBlocked) {
+            cleanStreak = 0
+            lastObservedBlocked = session.blockedEventCounter
+        } else if (session.clearedCount > lastObservedCleared) {
+            cleanStreak += (session.clearedCount - lastObservedCleared)
+            lastObservedCleared = session.clearedCount
+        }
+    }
 
     // Let the last arrow finish zipping off-screen (~160ms) before popping the glitch-free celebration
     var showCelebration by remember(session.level.seed) { mutableStateOf(false) }
@@ -348,6 +370,30 @@ fun GameplayScreen(
                         }
                     }
                 }
+
+                // Subtle 3dp Board-Completion Hairline Progress Bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
+                        .height(3.5.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(colors.pillSurface)
+                ) {
+                    if (animatedClearRatio > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(animatedClearRatio)
+                                .height(3.5.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF53A8FF), colors.brightAccent)
+                                    )
+                                )
+                        )
+                    }
+                }
             }
 
             // 2. Open Full-Screen Puzzle Canvas + Glitch-Free Animated Celebration
@@ -368,6 +414,29 @@ fun GameplayScreen(
                     resetZoomNonce = resetZoomNonce,
                     modifier = Modifier.fillMaxSize()
                 )
+
+                // Subtle floating Clean Streak micro-pill when clearing 4+ arrows smoothly in a row
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = cleanStreak >= 4 && !isCompleted,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 6.dp),
+                    enter = scaleIn(initialScale = 0.85f) + fadeIn(tween(150)),
+                    exit = fadeOut(tween(140))
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = colors.brightAccent.copy(alpha = if (colors.isDark) 0.20f else 0.12f),
+                        border = BorderStroke(1.dp, colors.brightAccent.copy(alpha = 0.35f))
+                    ) {
+                        Text(
+                            text = "⚡ ${cleanStreak}x Clean Streak",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.brightAccent,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
 
                 if (currentZoom > 1.06f && !isCompleted) {
                     Surface(

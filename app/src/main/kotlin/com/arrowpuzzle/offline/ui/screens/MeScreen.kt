@@ -96,23 +96,12 @@ fun MeScreen(
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
 
-    val unlockedAchievements = remember(stats) { countUnlockedAchievements(stats) }
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(260, easing = FastOutSlowInEasing),
-        label = "meContentAlpha"
-    )
-    val contentOffset by animateFloatAsState(
-        targetValue = if (entered) 0f else 18f,
-        animationSpec = tween(280, easing = FastOutSlowInEasing),
-        label = "meContentOffset"
-    )
+    val achievementsCatalog = remember(stats) { buildAchievementsCatalog(stats) }
+    val unlockedAchievements = remember(achievementsCatalog) { achievementsCatalog.count { it.unlocked } }
     val achInteraction = remember { MutableInteractionSource() }
     val achPressed by achInteraction.collectIsPressedAsState()
     val achScale by animateFloatAsState(
-        targetValue = if (achPressed) 0.97f else 1f,
+        targetValue = if (achPressed) 0.98f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "achCardScale"
     )
@@ -153,11 +142,7 @@ fun MeScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 18.dp)
-                .graphicsLayer {
-                    alpha = contentAlpha
-                    translationY = contentOffset
-                },
+                .padding(horizontal = 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // 1. Redesigned Achievements Hero Card with Custom Hexagon Star Crest Icon
@@ -195,7 +180,7 @@ fun MeScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "$unlockedAchievements / 6 Unlocked • ${stats.levelsCompleted} Solved",
+                                text = "$unlockedAchievements / ${achievementsCatalog.size} Unlocked • ${stats.levelsCompleted} Solved",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.secondaryText
                             )
@@ -438,18 +423,6 @@ fun AchievementCrestBadge(modifier: Modifier = Modifier) {
             )
         )
     }
-}
-
-private fun countUnlockedAchievements(stats: OverallStats): Int {
-    val checks = listOf(
-        stats.levelsCompleted >= 1,
-        stats.levelsCompleted >= 10,
-        stats.levelsCompleted >= 25,
-        stats.levelsCompleted >= 50,
-        stats.totalStars >= 30,
-        stats.dailyStreak >= 3
-    )
-    return checks.count { it }
 }
 
 @Composable

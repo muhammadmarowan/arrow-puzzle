@@ -69,6 +69,7 @@ class AppViewModel(
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
 
     private var timerJob: Job? = null
+    private var completionTransitionJob: Job? = null
     private var clearCombo = 0
 
     init {
@@ -182,6 +183,8 @@ class AppViewModel(
 
     fun goHome() {
         soundEngine?.playButtonClick()
+        completionTransitionJob?.cancel()
+        completionTransitionJob = null
         stopTimer()
         persistCurrentSessionIfActive()
         _uiState.update {
@@ -226,8 +229,10 @@ class AppViewModel(
         }
     }
 
-    fun startLevel(levelNumber: Int) {
-        soundEngine?.playButtonClick()
+    fun startLevel(levelNumber: Int, playClickSound: Boolean = true) {
+        if (playClickSound) soundEngine?.playButtonClick()
+        completionTransitionJob?.cancel()
+        completionTransitionJob = null
         stopTimer()
         clearCombo = 0
         viewModelScope.launch {
@@ -254,6 +259,8 @@ class AppViewModel(
 
     fun startDailyChallenge(epochDay: Long = LocalDate.now().toEpochDay()) {
         soundEngine?.playButtonClick()
+        completionTransitionJob?.cancel()
+        completionTransitionJob = null
         stopTimer()
         clearCombo = 0
         viewModelScope.launch {
@@ -317,7 +324,8 @@ class AppViewModel(
     }
 
     private fun handleLevelCompleted(completedSession: GameSessionState) {
-        viewModelScope.launch {
+        completionTransitionJob?.cancel()
+        completionTransitionJob = viewModelScope.launch {
             soundEngine?.playLevelComplete()
             val curHints = _uiState.value.settings.hintsAvailable
             if (curHints < 5) {
@@ -339,12 +347,24 @@ class AppViewModel(
                     timeSec = completedSession.elapsedSeconds
                 )
             }
-            delay(950L)
-            _uiState.update {
-                it.copy(
-                    route = AppRoute.LEVEL_COMPLETE,
-                    showPauseOverlay = false,
-                    hasSavedSession = false
+
+            // Let the animated praise emoji celebration play smoothly, then auto-advance!
+            delay(1250L)
+            if (_uiState.value.route != AppRoute.GAMEPLAY) return@launch
+
+            if (completedSession.level.isDailyChallenge) {
+                _uiState.update {
+                    it.copy(
+                        route = AppRoute.DAILY_CHALLENGE,
+                        backStack = emptyList(),
+                        showPauseOverlay = false,
+                        hasSavedSession = false
+                    )
+                }
+            } else {
+                startLevel(
+                    levelNumber = completedSession.level.levelNumber + 1,
+                    playClickSound = false
                 )
             }
         }
@@ -503,8 +523,12 @@ class AppViewModel(
     }
 
     fun toggleVibration(enabled: Boolean) {
+        soundEngine?.vibrationEnabled = enabled
         viewModelScope.launch { repository.setVibrationEnabled(enabled) }
         soundEngine?.playButtonClick()
+        if (enabled) {
+            soundEngine?.playVibrationPreview()
+        }
     }
 
     fun applyTheme(mode: AppThemeMode) {

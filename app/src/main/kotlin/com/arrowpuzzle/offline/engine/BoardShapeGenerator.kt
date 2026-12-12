@@ -3,87 +3,432 @@ package com.arrowpuzzle.offline.engine
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * Procedural board-shape mask generator supporting 17 distinct silhouettes
- * with deterministic rotations, mirrors, and organic polygon sculpting.
+ * Procedural board-shape mask generator supporting 31 distinct silhouettes —
+ * including recognizable organic/iconic shapes (Fish, Puppy/Dog, Butterfly, Cat,
+ * Bird, Turtle, Flower, Round Circle, Anchor, Trophy, Star, Heart, Crown, Tree,
+ * Dense Labyrinth) alongside classic geometric forms.
  */
 object BoardShapeGenerator {
 
-    fun selectShapeForLevel(levelNumber: Int, rng: DeterministicRng): BoardShape {
-        return when (levelNumber) {
-            1 -> BoardShape.SQUARE
-            2 -> BoardShape.RECTANGLE_WIDE
-            3 -> BoardShape.PLUS
-            4 -> BoardShape.DIAMOND
-            5 -> BoardShape.L_SHAPE
-            6 -> BoardShape.RECTANGLE_TALL
-            7 -> BoardShape.T_SHAPE
-            8 -> BoardShape.OCTAGON
-            9 -> BoardShape.U_SHAPE
-            10 -> BoardShape.HOLLOW_RING
-            11 -> BoardShape.CHEVRON
-            12 -> BoardShape.H_SHAPE
-            13 -> BoardShape.CROSS_X
-            14 -> BoardShape.STAIRCASE
-            15 -> BoardShape.HEART
-            16 -> BoardShape.SPIRAL
-            17 -> BoardShape.IRREGULAR_POLYGON
-            else -> {
-                // Endless progressive rotation: never repeat the exact previous shape
-                val pool = if (levelNumber <= 30) {
-                    BoardShape.entries
-                } else {
-                    // Weight more complex silhouettes slightly higher at advanced levels
-                    listOf(
-                        BoardShape.DIAMOND,
-                        BoardShape.PLUS,
-                        BoardShape.CROSS_X,
-                        BoardShape.L_SHAPE,
-                        BoardShape.T_SHAPE,
-                        BoardShape.U_SHAPE,
-                        BoardShape.H_SHAPE,
-                        BoardShape.HOLLOW_RING,
-                        BoardShape.SPIRAL,
-                        BoardShape.OCTAGON,
-                        BoardShape.HEART,
-                        BoardShape.CHEVRON,
-                        BoardShape.STAIRCASE,
-                        BoardShape.IRREGULAR_POLYGON,
-                        BoardShape.IRREGULAR_POLYGON,
-                        BoardShape.RECTANGLE_TALL,
-                        BoardShape.RECTANGLE_WIDE,
-                        BoardShape.SQUARE
-                    )
-                }
-                pool[rng.nextInt(pool.size)]
-            }
+    private val EASY_SHAPES = listOf(
+        BoardShape.CIRCLE,
+        BoardShape.HEART,
+        BoardShape.DIAMOND,
+        BoardShape.PLUS,
+        BoardShape.SQUARE,
+        BoardShape.OCTAGON,
+        BoardShape.CHEVRON,
+        BoardShape.STAR,
+        BoardShape.L_SHAPE,
+        BoardShape.T_SHAPE,
+        BoardShape.RECTANGLE_WIDE,
+        BoardShape.RECTANGLE_TALL
+    )
+
+    private val MEDIUM_SHAPES = listOf(
+        BoardShape.FISH,
+        BoardShape.FLOWER,
+        BoardShape.CIRCLE,
+        BoardShape.HEART,
+        BoardShape.STAR,
+        BoardShape.CROWN,
+        BoardShape.TREE,
+        BoardShape.HOLLOW_RING,
+        BoardShape.SPIRAL,
+        BoardShape.CROSS_X,
+        BoardShape.U_SHAPE,
+        BoardShape.H_SHAPE,
+        BoardShape.STAIRCASE,
+        BoardShape.IRREGULAR_POLYGON,
+        BoardShape.DIAMOND
+    )
+
+    private val HARD_SHAPES = listOf(
+        BoardShape.FISH,
+        BoardShape.BUTTERFLY,
+        BoardShape.FLOWER,
+        BoardShape.ANCHOR,
+        BoardShape.TROPHY,
+        BoardShape.CAT,
+        BoardShape.BIRD,
+        BoardShape.TURTLE,
+        BoardShape.CIRCLE,
+        BoardShape.STAR,
+        BoardShape.CROWN,
+        BoardShape.TREE,
+        BoardShape.HEART,
+        BoardShape.SPIRAL,
+        BoardShape.LABYRINTH,
+        BoardShape.IRREGULAR_POLYGON
+    )
+
+    private val EXPERT_SHAPES = listOf(
+        BoardShape.DOG,
+        BoardShape.BUTTERFLY,
+        BoardShape.ANCHOR,
+        BoardShape.TROPHY,
+        BoardShape.FISH,
+        BoardShape.FLOWER,
+        BoardShape.TURTLE,
+        BoardShape.CAT,
+        BoardShape.BIRD,
+        BoardShape.CIRCLE,
+        BoardShape.LABYRINTH,
+        BoardShape.TREE,
+        BoardShape.SPIRAL
+    )
+
+    fun selectShapeForTier(
+        levelNumber: Int,
+        targetTier: DifficultyTier,
+        rng: DeterministicRng,
+        avoidShape: BoardShape? = null
+    ): BoardShape {
+        // Curated first 10 levels so new players immediately experience varied shapes & difficulties
+        when (levelNumber) {
+            1 -> return BoardShape.CIRCLE
+            2 -> return BoardShape.HEART
+            3 -> return BoardShape.FISH
+            4 -> return BoardShape.TROPHY
+            5 -> return BoardShape.FLOWER
+            6 -> return BoardShape.DIAMOND
+            7 -> return BoardShape.BUTTERFLY
+            8 -> return BoardShape.DOG
+            9 -> return BoardShape.CIRCLE
+            10 -> return BoardShape.ANCHOR
         }
+
+        val pool = when (targetTier) {
+            DifficultyTier.EASY -> EASY_SHAPES
+            DifficultyTier.MEDIUM -> MEDIUM_SHAPES
+            DifficultyTier.HARD -> HARD_SHAPES
+            DifficultyTier.EXPERT, DifficultyTier.MASTER -> EXPERT_SHAPES
+        }
+        val filtered = if (avoidShape != null && pool.size > 1) {
+            pool.filter { it != avoidShape }
+        } else {
+            pool
+        }
+        return filtered[rng.nextInt(filtered.size)]
+    }
+
+    fun selectShapeForLevel(levelNumber: Int, rng: DeterministicRng): BoardShape {
+        return selectShapeForTier(levelNumber, DifficultyTier.HARD, rng)
     }
 
     fun generateMask(shape: BoardShape, scale: Int, rng: DeterministicRng): BoardMask {
-        val s = scale.coerceIn(4, 9)
+        val s = scale.coerceIn(4, 18)
         val rawCells: Set<GridCell> = when (shape) {
-            BoardShape.SQUARE -> rectCells(s, s)
-            BoardShape.RECTANGLE_WIDE -> rectCells((s + 1).coerceAtMost(9), (s - 1).coerceAtLeast(4))
-            BoardShape.RECTANGLE_TALL -> rectCells((s - 1).coerceAtLeast(4), (s + 1).coerceAtMost(9))
-            BoardShape.DIAMOND -> diamondCells(if (s % 2 == 0) (s + 1).coerceAtMost(9) else s)
-            BoardShape.PLUS -> plusCells(s.coerceAtLeast(5))
-            BoardShape.CROSS_X -> crossXCells(s.coerceAtLeast(5))
-            BoardShape.L_SHAPE -> maybeTransform(lShapeCells(s.coerceAtLeast(5)), rng)
-            BoardShape.T_SHAPE -> maybeTransform(tShapeCells(s.coerceAtLeast(5)), rng)
-            BoardShape.U_SHAPE -> maybeTransform(uShapeCells(s.coerceAtLeast(5)), rng)
-            BoardShape.H_SHAPE -> maybeTransform(hShapeCells(s.coerceAtLeast(5)), rng)
-            BoardShape.HOLLOW_RING -> hollowRingCells(s.coerceAtLeast(6))
-            BoardShape.SPIRAL -> maybeTransform(spiralCells(s.coerceAtLeast(6)), rng)
-            BoardShape.OCTAGON -> octagonCells(s.coerceAtLeast(5))
-            BoardShape.HEART -> heartCells(s.coerceAtLeast(6))
-            BoardShape.CHEVRON -> maybeTransform(chevronCells(s.coerceAtLeast(5)), rng)
-            BoardShape.STAIRCASE -> maybeTransform(staircaseCells(s.coerceAtLeast(5)), rng)
-            BoardShape.IRREGULAR_POLYGON -> irregularPolygonCells(s.coerceAtLeast(5), rng)
+            BoardShape.SQUARE -> rectCells(s.coerceAtMost(12), s.coerceAtMost(12))
+            BoardShape.LABYRINTH -> rectCells(s.coerceIn(12, 16), s.coerceIn(12, 16))
+            BoardShape.RECTANGLE_WIDE -> rectCells((s + 2).coerceIn(5, 14), (s - 1).coerceIn(4, 11))
+            BoardShape.RECTANGLE_TALL -> rectCells((s - 1).coerceIn(4, 11), (s + 2).coerceIn(5, 14))
+            BoardShape.CIRCLE -> circleCells(s.coerceIn(5, 16))
+            BoardShape.DIAMOND -> diamondCells(if (s % 2 == 0) (s + 1).coerceAtMost(15) else s.coerceAtMost(15))
+            BoardShape.PLUS -> plusCells(s.coerceIn(5, 14))
+            BoardShape.CROSS_X -> crossXCells(s.coerceIn(5, 14))
+            BoardShape.L_SHAPE -> maybeTransform(lShapeCells(s.coerceIn(5, 12)), rng)
+            BoardShape.T_SHAPE -> maybeTransform(tShapeCells(s.coerceIn(5, 12)), rng)
+            BoardShape.U_SHAPE -> maybeTransform(uShapeCells(s.coerceIn(5, 12)), rng)
+            BoardShape.H_SHAPE -> maybeTransform(hShapeCells(s.coerceIn(5, 12)), rng)
+            BoardShape.HOLLOW_RING -> hollowRingCells(s.coerceIn(6, 14))
+            BoardShape.SPIRAL -> maybeTransform(spiralCells(s.coerceIn(6, 15)), rng)
+            BoardShape.OCTAGON -> octagonCells(s.coerceIn(5, 14))
+            BoardShape.HEART -> heartCells(s.coerceIn(6, 15))
+            BoardShape.CHEVRON -> maybeTransform(chevronCells(s.coerceIn(5, 13)), rng)
+            BoardShape.STAIRCASE -> maybeTransform(staircaseCells(s.coerceIn(5, 13)), rng)
+            BoardShape.IRREGULAR_POLYGON -> irregularPolygonCells(s.coerceIn(5, 14), rng)
+            BoardShape.FISH -> maybeMirrorHorizontally(templateCells(FISH_TEMPLATE, s.coerceIn(10, 17)), rng)
+            BoardShape.DOG -> maybeMirrorHorizontally(templateCells(DOG_TEMPLATE, s.coerceIn(13, 18)), rng)
+            BoardShape.BUTTERFLY -> templateCells(BUTTERFLY_TEMPLATE, s.coerceIn(12, 17))
+            BoardShape.ANCHOR -> templateCells(ANCHOR_TEMPLATE, s.coerceIn(12, 17))
+            BoardShape.TROPHY -> templateCells(TROPHY_TEMPLATE, s.coerceIn(12, 17))
+            BoardShape.FLOWER -> flowerCells(s.coerceIn(9, 16), rng)
+            BoardShape.CAT -> maybeMirrorHorizontally(templateCells(CAT_TEMPLATE, s.coerceIn(11, 16)), rng)
+            BoardShape.BIRD -> maybeMirrorHorizontally(templateCells(BIRD_TEMPLATE, s.coerceIn(11, 16)), rng)
+            BoardShape.TURTLE -> maybeRotate180(templateCells(TURTLE_TEMPLATE, s.coerceIn(11, 16)), rng)
+            BoardShape.STAR -> templateCells(STAR_TEMPLATE, s.coerceIn(7, 15))
+            BoardShape.CROWN -> templateCells(CROWN_TEMPLATE, s.coerceIn(8, 15))
+            BoardShape.TREE -> templateCells(TREE_TEMPLATE, s.coerceIn(9, 16))
         }
-        val cleaned = keepLargestComponent(rawCells)
-        return normalize(shape, if (cleaned.size >= 8) cleaned else rectCells(s, s))
+        val pruned = pruneDegreeOneCells(keepLargestComponent(rawCells))
+        val cleaned = keepLargestComponent(pruned)
+        return normalize(shape, if (cleaned.size >= 8) cleaned else circleCells(s.coerceAtLeast(5)))
+    }
+
+    private val FISH_TEMPLATE = listOf(
+        ".......####.....",
+        "......######....",
+        "##....########..",
+        "###..##########.",
+        ".###############",
+        "..##############",
+        "..##############",
+        ".###############",
+        "###..##########.",
+        "##....########..",
+        "......######....",
+        ".......###......"
+    )
+
+    private val DOG_TEMPLATE = listOf(
+        "..........#####..",
+        ".........#######.",
+        ".........########",
+        ".........########",
+        "##.......########",
+        "###......######..",
+        "###.....#######..",
+        "###############..",
+        "###############..",
+        "###############..",
+        "##############...",
+        "#####.....####...",
+        "####......####...",
+        "####......####...",
+        "####......####...",
+        "#####.....#####.."
+    )
+
+    private val BUTTERFLY_TEMPLATE = listOf(
+        ".##...........##.",
+        "#####.......#####",
+        "######.....######",
+        "#######...#######",
+        "########.########",
+        "#################",
+        "..#############..",
+        "...###########...",
+        ".###############.",
+        ".######...######.",
+        ".######...######.",
+        "..#####...#####..",
+        "...###.....###..."
+    )
+
+    private val ANCHOR_TEMPLATE = listOf(
+        ".....#####.....",
+        "....#######....",
+        "....##...##....",
+        "....#######....",
+        "......###......",
+        "...#########...",
+        "...#########...",
+        "......###......",
+        "......###......",
+        ".##...###...##.",
+        "###...###...###",
+        "###...###...###",
+        ".####.###.####.",
+        "..###########..",
+        "...#########...",
+        ".....#####....."
+    )
+
+    private val TROPHY_TEMPLATE = listOf(
+        "..############..",
+        "################",
+        "################",
+        "##.##########.##",
+        "###.########.###",
+        ".##############.",
+        "...##########...",
+        "....########....",
+        "......####......",
+        "......####......",
+        "......####......",
+        ".....######.....",
+        "....########....",
+        "...##########...",
+        "..############..",
+        "..############.."
+    )
+
+    private val FLOWER_TEMPLATE = listOf(
+        "..###.....###..",
+        ".#####...#####.",
+        "#######.#######",
+        ".#############.",
+        "..###########..",
+        "###############",
+        "###############",
+        ".#############.",
+        "###############",
+        "###############",
+        "..###########..",
+        ".#############.",
+        "#######.#######",
+        ".#####...#####.",
+        "..###.....###.."
+    )
+
+    private val CAT_TEMPLATE = listOf(
+        ".##.......##...",
+        "###.......###..",
+        "####.....####..",
+        "#############..",
+        "#############..",
+        ".###########...",
+        "..#########....",
+        "...#######.....",
+        "..#########..##",
+        ".##########.###",
+        ".##########.###",
+        ".##############",
+        ".##############",
+        "..############.",
+        "...#########..."
+    )
+
+    private val BIRD_TEMPLATE = listOf(
+        "...........###..",
+        "..........#####.",
+        "..........######",
+        "..####....####..",
+        ".######...####..",
+        "########.#####..",
+        "##############..",
+        "##############..",
+        ".#############..",
+        "..###########...",
+        "...#########....",
+        "....#######....."
+    )
+
+    private val TURTLE_TEMPLATE = listOf(
+        "......###......",
+        ".....#####.....",
+        ".....#####.....",
+        ".##..#####..##.",
+        "####.#####.####",
+        "###############",
+        ".#############.",
+        "..###########..",
+        "..###########..",
+        ".#############.",
+        "####.#####.####",
+        ".##..#####..##.",
+        ".....#####.....",
+        "......###......"
+    )
+
+    private val STAR_TEMPLATE = listOf(
+        "......###......",
+        ".....#####.....",
+        ".....#####.....",
+        "###############",
+        ".#############.",
+        "..###########..",
+        "...#########...",
+        "..###########..",
+        "..#####.#####..",
+        ".#####...#####.",
+        ".####.....####.",
+        ".###.......###."
+    )
+
+    private val CROWN_TEMPLATE = listOf(
+        ".##...###...##.",
+        "###...###...###",
+        "####.#####.####",
+        "####.#####.####",
+        "###############",
+        "###############",
+        ".#############.",
+        ".#############.",
+        "..###########..",
+        "..###########.."
+    )
+
+    private val TREE_TEMPLATE = listOf(
+        "......###......",
+        ".....#####.....",
+        "....#######....",
+        "...#########...",
+        "....#######....",
+        "...#########...",
+        "..###########..",
+        ".#############.",
+        "...#########...",
+        "..###########..",
+        ".#############.",
+        "###############",
+        ".....#####.....",
+        ".....#####.....",
+        ".....#####....."
+    )
+
+    private fun templateCells(lines: List<String>, targetMaxDim: Int): Set<GridCell> {
+        val srcH = lines.size
+        val srcW = lines.maxOf { it.length }
+        val srcMax = max(srcW, srcH)
+
+        if (abs(targetMaxDim - srcMax) <= 1) {
+            val direct = LinkedHashSet<GridCell>()
+            for (r in 0 until srcH) {
+                val rowStr = lines[r]
+                for (c in rowStr.indices) {
+                    if (rowStr[c] == '#') {
+                        direct.add(GridCell(c, r))
+                    }
+                }
+            }
+            return direct
+        }
+
+        val factor = targetMaxDim.toFloat() / srcMax.toFloat()
+        val dstW = max(5, (srcW * factor).roundToInt())
+        val dstH = max(5, (srcH * factor).roundToInt())
+        val scaled = LinkedHashSet<GridCell>(dstW * dstH)
+        for (r in 0 until dstH) {
+            val sr = ((r + 0.5f) * srcH / dstH).toInt().coerceIn(0, srcH - 1)
+            val rowStr = lines[sr]
+            for (c in 0 until dstW) {
+                val sc = ((c + 0.5f) * srcW / dstW).toInt().coerceIn(0, rowStr.length - 1)
+                if (rowStr[sc] == '#') {
+                    scaled.add(GridCell(c, r))
+                }
+            }
+        }
+        return scaled
+    }
+
+    private fun flowerCells(size: Int, rng: DeterministicRng): Set<GridCell> {
+        val base = templateCells(FLOWER_TEMPLATE, size).toMutableSet()
+        // Optionally carve a clean blossom stamen center ring on larger flowers for extra variety
+        if (size >= 13 && rng.nextBoolean(0.45f)) {
+            val maxC = base.maxOfOrNull { it.col } ?: 0
+            val maxR = base.maxOfOrNull { it.row } ?: 0
+            val cx = maxC / 2
+            val cy = maxR / 2
+            for (r in (cy - 1)..(cy + 1)) {
+                for (c in (cx - 1)..(cx + 1)) {
+                    base.remove(GridCell(c, r))
+                }
+            }
+        }
+        return base
+    }
+
+    private fun circleCells(diameter: Int): Set<GridCell> {
+        val d = diameter.coerceIn(5, 16)
+        val center = (d - 1) / 2f
+        val radius = d / 2f + 0.12f
+        val rSq = radius * radius
+        val set = LinkedHashSet<GridCell>(d * d)
+        for (r in 0 until d) {
+            for (c in 0 until d) {
+                val dx = c - center
+                val dy = r - center
+                if (dx * dx + dy * dy <= rSq) {
+                    set.add(GridCell(c, r))
+                }
+            }
+        }
+        return set
     }
 
     private fun rectCells(w: Int, h: Int): Set<GridCell> {
@@ -127,7 +472,7 @@ object BoardShapeGenerator {
     }
 
     private fun crossXCells(size: Int): Set<GridCell> {
-        val thickness = if (size >= 7) 1 else 1
+        val thickness = if (size >= 10) 2 else 1
         val set = LinkedHashSet<GridCell>()
         for (r in 0 until size) {
             for (c in 0 until size) {
@@ -195,7 +540,7 @@ object BoardShapeGenerator {
     }
 
     private fun hollowRingCells(size: Int): Set<GridCell> {
-        val border = 2
+        val border = max(2, size / 4)
         val set = LinkedHashSet<GridCell>()
         for (r in 0 until size) {
             for (c in 0 until size) {
@@ -209,27 +554,30 @@ object BoardShapeGenerator {
     }
 
     private fun spiralCells(size: Int): Set<GridCell> {
-        // Thick connected spiral ribbon with cutouts
         val set = LinkedHashSet<GridCell>()
         for (r in 0 until size) {
             for (c in 0 until size) {
                 set.add(GridCell(c, r))
             }
         }
-        // Carve two spiral notches while keeping corridors at least 2 cells wide
         if (size >= 6) {
-            for (c in 2 until size) {
-                set.remove(GridCell(c, 2))
+            val gap = max(2, size / 4)
+            for (c in gap until size) {
+                set.remove(GridCell(c, gap))
             }
-            for (c in 0 until size - 2) {
-                set.remove(GridCell(c, size - 3))
+            for (c in 0 until size - gap) {
+                set.remove(GridCell(c, size - 1 - gap))
             }
         }
         return set
     }
 
     private fun octagonCells(size: Int): Set<GridCell> {
-        val cut = if (size >= 7) 2 else 1
+        val cut = when {
+            size >= 11 -> 3
+            size >= 7 -> 2
+            else -> 1
+        }
         val set = LinkedHashSet<GridCell>()
         for (r in 0 until size) {
             for (c in 0 until size) {
@@ -246,24 +594,22 @@ object BoardShapeGenerator {
     }
 
     private fun heartCells(size: Int): Set<GridCell> {
-        val w = size.coerceIn(6, 9)
+        val w = size.coerceIn(6, 15)
         val h = w
         val set = LinkedHashSet<GridCell>()
         val mid = (w - 1) / 2f
         for (r in 0 until h) {
             for (c in 0 until w) {
                 val nx = (c - mid) / (w / 2f)
-                val ny = (mid - r) / (h / 2f)
-                // Implicit heart silhouette tuned for discrete grids
-                val v = (nx * nx + ny * ny - 0.85f)
-                val inside = (v * v * v - nx * nx * ny * ny * ny) <= 0.18f
+                val ny = (mid - r) / (h / 2f) + 0.08f
+                val v = (nx * nx + ny * ny - 0.78f)
+                val inside = (v * v * v - nx * nx * ny * ny * ny) <= 0.14f
                 if (inside) {
                     set.add(GridCell(c, r))
                 }
             }
         }
-        // Guarantee top lobes and lower tip remain connected cleanly
-        if (set.size < 16) return diamondCells(w)
+        if (set.size < 14) return diamondCells(w)
         return set
     }
 
@@ -297,13 +643,12 @@ object BoardShapeGenerator {
     }
 
     private fun irregularPolygonCells(size: Int, rng: DeterministicRng): Set<GridCell> {
-        val w = size.coerceIn(5, 9)
-        val h = (size + rng.nextInt(-1, 2)).coerceIn(5, 9)
+        val w = size.coerceIn(5, 14)
+        val h = (size + rng.nextInt(-1, 2)).coerceIn(5, 14)
         val cells = rectCells(w, h).toMutableSet()
-        val symmetric = rng.nextBoolean(0.65f)
-        val carvings = rng.nextInt(3, max(4, (w * h) / 4))
+        val symmetric = rng.nextBoolean(0.70f)
+        val carvings = rng.nextInt(3, max(5, (w * h) / 4))
         repeat(carvings) {
-            // Carve from perimeter inward to form organic stepped polygons
             val boundary = cells.filter { cell ->
                 Direction.entries.any { dir -> cell.step(dir) !in cells }
             }
@@ -322,9 +667,41 @@ object BoardShapeGenerator {
         return cells
     }
 
+    private fun pruneDegreeOneCells(cells: Set<GridCell>): Set<GridCell> {
+        val mutable = LinkedHashSet(cells)
+        var changed = true
+        while (changed && mutable.size > 8) {
+            changed = false
+            val toRemove = mutable.filter { cell ->
+                Direction.entries.count { dir -> cell.step(dir) in mutable } < 2
+            }
+            if (toRemove.isNotEmpty()) {
+                mutable.removeAll(toRemove.toSet())
+                changed = true
+            }
+        }
+        return mutable
+    }
+
     private fun hasNoIsolatedLeaves(cells: Set<GridCell>): Boolean {
         return cells.all { cell ->
             Direction.entries.count { dir -> cell.step(dir) in cells } >= 2
+        }
+    }
+
+    private fun maybeMirrorHorizontally(cells: Set<GridCell>, rng: DeterministicRng): Set<GridCell> {
+        return if (rng.nextBoolean(0.5f)) {
+            cells.map { GridCell(-it.col, it.row) }.toSet()
+        } else {
+            cells
+        }
+    }
+
+    private fun maybeRotate180(cells: Set<GridCell>, rng: DeterministicRng): Set<GridCell> {
+        return if (rng.nextBoolean(0.35f)) {
+            cells.map { GridCell(-it.col, -it.row) }.toSet()
+        } else {
+            cells
         }
     }
 

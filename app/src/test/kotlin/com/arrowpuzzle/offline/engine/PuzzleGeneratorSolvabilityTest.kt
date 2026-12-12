@@ -10,20 +10,28 @@ class PuzzleGeneratorSolvabilityTest {
     @Test
     fun twoThousandProceduralLevelsAreAllSolvableAndValid() {
         val seenShapes = HashSet<BoardShape>()
+        val seenTiers = HashSet<DifficultyTier>()
         val levelNumbers = (1..1500).toList() + listOf(2000, 3500, 5000, 10_000, 50_000, 99_999, 1_000_000)
 
         for (lvl in levelNumbers) {
             val puzzle = PuzzleGenerator.generateLevel(lvl)
             assertValidAndSolvable(puzzle, "Level $lvl")
             seenShapes.add(puzzle.mask.shape)
+            seenTiers.add(puzzle.metrics.tier)
         }
 
-        // Verify full shape diversity across procedural progression
+        // Verify all 31 geometric & organic silhouettes (Fish, Dog, Butterfly, Flower, Circle, Anchor, Trophy, etc.) appear
         assertEquals(
             "Expected all ${BoardShape.entries.size} board shapes to be generated",
             BoardShape.entries.toSet(),
             seenShapes
         )
+
+        // Verify randomized difficulty ranking produces Easy, Normal (MEDIUM), Hard, and Expert levels (never stuck on Hard!)
+        assertTrue("Expected EASY levels to appear", DifficultyTier.EASY in seenTiers)
+        assertTrue("Expected MEDIUM (Normal) levels to appear", DifficultyTier.MEDIUM in seenTiers)
+        assertTrue("Expected HARD levels to appear", DifficultyTier.HARD in seenTiers)
+        assertTrue("Expected EXPERT levels to appear", DifficultyTier.EXPERT in seenTiers)
     }
 
     @Test
@@ -44,7 +52,7 @@ class PuzzleGeneratorSolvabilityTest {
 
     @Test
     fun levelGenerationIsStrictlyDeterministic() {
-        for (lvl in listOf(1, 7, 14, 42, 128, 999)) {
+        for (lvl in listOf(1, 3, 7, 14, 42, 128, 999)) {
             val a = PuzzleGenerator.generateLevel(lvl)
             val b = PuzzleGenerator.generateLevel(lvl)
             assertEquals("Level $lvl must regenerate identically", a, b)
@@ -52,19 +60,30 @@ class PuzzleGeneratorSolvabilityTest {
     }
 
     @Test
-    fun difficultyProgressesFromEarlyToAdvancedLevels() {
-        val earlyAvg = (1..5).map { PuzzleGenerator.generateLevel(it).metrics.score }.average()
-        val midAvg = (15..30).map { PuzzleGenerator.generateLevel(it).metrics.score }.average()
-        val advAvg = (60..100).map { PuzzleGenerator.generateLevel(it).metrics.score }.average()
+    fun earlyLevelsStartEasyAndMixOrganicShapesAndDifficulties() {
+        val level1 = PuzzleGenerator.generateLevel(1)
+        assertEquals("Level 1 should rank EASY", DifficultyTier.EASY, level1.metrics.tier)
 
-        assertTrue("Expected mid ($midAvg) > early ($earlyAvg)", midAvg > earlyAvg)
-        assertTrue("Expected advanced ($advAvg) > mid ($midAvg)", advAvg > midAvg)
+        val firstTwentyTiers = (1..20).map { PuzzleGenerator.generateLevel(it).metrics.tier }.toSet()
+        assertTrue("First 20 levels should span at least 3 distinct difficulty tiers, got $firstTwentyTiers", firstTwentyTiers.size >= 3)
+
+        val organicShapes = setOf(
+            BoardShape.FISH,
+            BoardShape.DOG,
+            BoardShape.BUTTERFLY,
+            BoardShape.FLOWER,
+            BoardShape.CIRCLE,
+            BoardShape.ANCHOR,
+            BoardShape.TROPHY
+        )
+        val firstTenShapes = (1..10).map { PuzzleGenerator.generateLevel(it).mask.shape }.toSet()
+        assertTrue("First 10 levels should showcase organic silhouettes", firstTenShapes.intersect(organicShapes).size >= 5)
     }
 
     @Test
     fun allBoardShapesGenerateConnectedMasksAcrossScales() {
         for (shape in BoardShape.entries) {
-            for (scale in listOf(4, 5, 6, 7, 8, 9)) {
+            for (scale in listOf(5, 8, 11, 14, 17)) {
                 val rng = DeterministicRng(shape.ordinal.toLong() * 31L + scale)
                 val mask = BoardShapeGenerator.generateMask(shape, scale, rng)
                 assertTrue("Mask for $shape scale=$scale must have >= 8 active cells", mask.activeCells.size >= 8)
@@ -78,12 +97,11 @@ class PuzzleGeneratorSolvabilityTest {
 
     @Test
     fun solverDetectsUnsolvableCyclicBoard() {
-        // 4 arrows pointing into each other in a cycle
         val cycleArrows = listOf(
-            ArrowPiece(1, listOf(GridCell(0, 0), GridCell(1, 0)), 0), // head (1,0) -> RIGHT hits #2 at (2,0)
-            ArrowPiece(2, listOf(GridCell(2, 0), GridCell(2, 1)), 1), // head (2,1) -> DOWN hits #3 at (2,2)
-            ArrowPiece(3, listOf(GridCell(2, 2), GridCell(1, 2)), 0), // head (1,2) -> LEFT hits #4 at (0,2)
-            ArrowPiece(4, listOf(GridCell(0, 2), GridCell(0, 1)), 1)  // head (0,1) -> UP hits #1 at (0,0)
+            ArrowPiece(1, listOf(GridCell(0, 0), GridCell(1, 0)), 0),
+            ArrowPiece(2, listOf(GridCell(2, 0), GridCell(2, 1)), 1),
+            ArrowPiece(3, listOf(GridCell(2, 2), GridCell(1, 2)), 0),
+            ArrowPiece(4, listOf(GridCell(0, 2), GridCell(0, 1)), 1)
         )
         val result = PuzzleSolver.solveArrows(cycleArrows, width = 3, height = 3)
         assertFalse("Cyclic board must be reported unsolvable", result.solvable)

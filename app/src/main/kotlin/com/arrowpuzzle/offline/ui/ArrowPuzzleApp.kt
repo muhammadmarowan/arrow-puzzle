@@ -3,12 +3,19 @@ package com.arrowpuzzle.offline.ui
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -38,6 +45,23 @@ import com.arrowpuzzle.offline.ui.screens.StatisticsScreen
 import com.arrowpuzzle.offline.ui.screens.ThemeSelectionScreen
 import com.arrowpuzzle.offline.ui.theme.ArrowPuzzleTheme
 
+private fun routeDepthOrder(route: AppRoute): Int = when (route) {
+    AppRoute.SPLASH -> 0
+    AppRoute.HOME -> 1
+    AppRoute.DAILY_CHALLENGE -> 2
+    AppRoute.ME -> 3
+    AppRoute.LEVEL_SELECTION,
+    AppRoute.STATISTICS,
+    AppRoute.SETTINGS,
+    AppRoute.HOW_TO_PLAY,
+    AppRoute.ABOUT_GAME,
+    AppRoute.GAMEPLAY -> 10
+    AppRoute.THEME_SELECTION,
+    AppRoute.HINT,
+    AppRoute.LEVEL_COMPLETE,
+    AppRoute.GAME_OVER -> 20
+}
+
 @Composable
 fun ArrowPuzzleApp(
     viewModel: AppViewModel,
@@ -48,13 +72,16 @@ fun ArrowPuzzleApp(
     val isDarkTheme = state.settings.themeMode == AppThemeMode.DARK
     val isBlueTopBannerRoute = state.route == AppRoute.DAILY_CHALLENGE
 
-    // Ensure status bar & navigation bar icons ALWAYS have high contrast on Main, Me, Daily, and Gameplay
+    // Keep Window DecorView background & status/navigation bar contrast synced to eliminate any dark-mode white flash
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
+            window.decorView.setBackgroundColor(
+                if (isDarkTheme) android.graphics.Color.parseColor("#080D18")
+                else android.graphics.Color.WHITE
+            )
             val insetsController = WindowCompat.getInsetsController(window, view)
-            // Dark status icons on light backgrounds (Main, Me, Gameplay, Settings); white status icons on Dark theme or Blue Daily Trophy banner
             insetsController.isAppearanceLightStatusBars = !isDarkTheme && !isBlueTopBannerRoute
             insetsController.isAppearanceLightNavigationBars = !isDarkTheme
         }
@@ -66,10 +93,47 @@ fun ArrowPuzzleApp(
 
     ArrowPuzzleTheme(themeMode = state.settings.themeMode) {
         CompositionLocalProvider(LocalAppStrings provides strings) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
                 AnimatedContent(
                     targetState = state.route,
-                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(150)) },
+                    transitionSpec = {
+                        val fromDepth = routeDepthOrder(initialState)
+                        val toDepth = routeDepthOrder(targetState)
+                        when {
+                            initialState == AppRoute.SPLASH -> {
+                                fadeIn(tween(240, easing = FastOutSlowInEasing)) togetherWith
+                                    fadeOut(tween(180))
+                            }
+                            fromDepth in 1..3 && toDepth in 1..3 -> {
+                                // Smooth lateral tab glide between Main, Daily, and Me
+                                val dir = if (toDepth >= fromDepth) 1 else -1
+                                (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { (it / 12) * dir } +
+                                    fadeIn(tween(200))) togetherWith
+                                    (slideOutHorizontally(tween(190, easing = FastOutSlowInEasing)) { (-it / 14) * dir } +
+                                        fadeOut(tween(150)))
+                            }
+                            toDepth > fromDepth -> {
+                                // Forward push into section / gameplay
+                                (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 9 } +
+                                    scaleIn(initialScale = 0.965f, animationSpec = tween(240, easing = FastOutSlowInEasing)) +
+                                    fadeIn(tween(200))) togetherWith
+                                    (slideOutHorizontally(tween(210, easing = FastOutSlowInEasing)) { -it / 18 } +
+                                        fadeOut(tween(170)))
+                            }
+                            else -> {
+                                // Pop back to parent screen
+                                (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 16 } +
+                                    fadeIn(tween(190))) togetherWith
+                                    (slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 9 } +
+                                        scaleOut(targetScale = 0.97f, animationSpec = tween(210)) +
+                                        fadeOut(tween(160)))
+                            }
+                        }
+                    },
                     label = "routeTransition"
                 ) { route ->
                     when (route) {
@@ -79,6 +143,7 @@ fun ArrowPuzzleApp(
 
                         AppRoute.HOME -> HomeScreen(
                             currentLevel = state.settings.highestUnlockedLevel,
+                            solvedCount = state.levelRecords.size,
                             hasSavedSession = state.hasSavedSession,
                             onContinuePlaying = viewModel::continuePlaying,
                             onPlayFresh = { viewModel.startLevel(state.settings.highestUnlockedLevel) },

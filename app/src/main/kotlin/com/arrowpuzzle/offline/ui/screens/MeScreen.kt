@@ -1,9 +1,16 @@
 package com.arrowpuzzle.offline.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,14 +36,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,17 +50,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arrowpuzzle.offline.data.GitHubService
 import com.arrowpuzzle.offline.data.OverallStats
-import com.arrowpuzzle.offline.data.StableUpdateInfo
 import com.arrowpuzzle.offline.data.UpdateCheckResult
 import com.arrowpuzzle.offline.ui.components.BottomTabNavigationBar
 import com.arrowpuzzle.offline.ui.components.MainBottomTab
@@ -62,7 +69,6 @@ import com.arrowpuzzle.offline.ui.i18n.LocalAppStrings
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
 import kotlinx.coroutines.launch
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -89,11 +95,27 @@ fun MeScreen(
 
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
-    var downloadingUpdate by remember { mutableStateOf<StableUpdateInfo?>(null) }
-    var downloadProgress by remember { mutableFloatStateOf(0f) }
-    var downloadError by remember { mutableStateOf<String?>(null) }
 
     val unlockedAchievements = remember(stats) { countUnlockedAchievements(stats) }
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "meContentAlpha"
+    )
+    val contentOffset by animateFloatAsState(
+        targetValue = if (entered) 0f else 18f,
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        label = "meContentOffset"
+    )
+    val achInteraction = remember { MutableInteractionSource() }
+    val achPressed by achInteraction.collectIsPressedAsState()
+    val achScale by animateFloatAsState(
+        targetValue = if (achPressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "achCardScale"
+    )
 
     Column(
         modifier = Modifier
@@ -131,15 +153,24 @@ fun MeScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 18.dp),
+                .padding(horizontal = 16.dp, vertical = 18.dp)
+                .graphicsLayer {
+                    alpha = contentAlpha
+                    translationY = contentOffset
+                },
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // 1. Redesigned Achievements Hero Card with Custom Hexagon Star Crest Icon
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .scale(achScale)
                     .clip(RoundedCornerShape(18.dp))
-                    .clickable(onClick = onOpenAchievements),
+                    .clickable(
+                        interactionSource = achInteraction,
+                        indication = null,
+                        onClick = onOpenAchievements
+                    ),
                 shape = RoundedCornerShape(18.dp),
                 color = colors.cardSurface,
                 border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.7f))
@@ -202,7 +233,6 @@ fun MeScreen(
                         onClick = {
                             if (!isCheckingUpdate) {
                                 isCheckingUpdate = true
-                                downloadError = null
                                 scope.launch {
                                     updateResult = GitHubService.checkForStableUpdate()
                                     isCheckingUpdate = false
@@ -253,7 +283,7 @@ fun MeScreen(
 
     // Update Check Result Dialog (Stable Releases Only)
     val currentUpdateResult = updateResult
-    if (currentUpdateResult != null && downloadingUpdate == null) {
+    if (currentUpdateResult != null) {
         when (currentUpdateResult) {
             is UpdateCheckResult.UpdateAvailable -> {
                 val info = currentUpdateResult.info
@@ -268,47 +298,20 @@ fun MeScreen(
                         )
                     },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = if (info.releaseNotes.isNotBlank()) {
-                                    info.releaseNotes.take(360)
-                                } else {
-                                    "A new official release of Arrow Puzzle is ready to install."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.secondaryText
-                            )
-                            if (downloadError != null) {
-                                Text(
-                                    text = downloadError!!,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.error
-                                )
-                            }
-                        }
+                        Text(
+                            text = if (info.releaseNotes.isNotBlank()) {
+                                info.releaseNotes.take(360)
+                            } else {
+                                "A new official release of Arrow Puzzle is ready to download and install."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.secondaryText
+                        )
                     },
                     confirmButton = {
                         TextButton(onClick = {
-                            downloadingUpdate = info
-                            downloadProgress = 0f
-                            downloadError = null
-                            scope.launch {
-                                val res = GitHubService.downloadUpdateApk(
-                                    context = context,
-                                    info = info,
-                                    onProgress = { p -> downloadProgress = p }
-                                )
-                                downloadingUpdate = null
-                                res.fold(
-                                    onSuccess = { apkFile ->
-                                        updateResult = null
-                                        GitHubService.installDownloadedApk(context, apkFile)
-                                    },
-                                    onFailure = { err ->
-                                        downloadError = err.message ?: "Failed to download update APK."
-                                    }
-                                )
-                            }
+                            updateResult = null
+                            GitHubService.openOfficialReleaseDownload(context, info)
                         }) {
                             Text("Update Now", color = colors.brightAccent, fontWeight = FontWeight.Bold)
                         }
@@ -373,41 +376,6 @@ fun MeScreen(
                 )
             }
         }
-    }
-
-    // Active In-App Download Progress Dialog
-    val activeDownload = downloadingUpdate
-    if (activeDownload != null) {
-        AlertDialog(
-            onDismissRequest = {},
-            containerColor = colors.cardSurface,
-            title = {
-                Text(
-                    text = "Downloading ${activeDownload.tagName}…",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LinearProgressIndicator(
-                        progress = { downloadProgress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(999.dp)),
-                        color = colors.brightAccent,
-                        trackColor = colors.pillSurface
-                    )
-                    Text(
-                        text = "${(downloadProgress * 100).roundToInt()}% complete",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.secondaryText
-                    )
-                }
-            },
-            confirmButton = {}
-        )
     }
 }
 

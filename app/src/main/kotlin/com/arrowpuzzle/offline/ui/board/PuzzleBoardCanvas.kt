@@ -281,12 +281,15 @@ fun PuzzleBoardCanvas(
             }
         }
 
+        val isDenseBoard = max(level.mask.width, level.mask.height) >= 13
+        val bodyStrokeScale = if (isDenseBoard) 0.84f else 1.0f
+
         withTransform({
             translate(left = pan.x, top = pan.y)
             scale(scaleX = effectiveScale, scaleY = effectiveScale, pivot = canvasCenter)
         }) {
             // 1. Crisp Grid Dots at every active silhouette node
-            val dotRadius = (layout.cellSize * 0.060f).coerceIn(2.2f, 5.0f)
+            val dotRadius = (layout.cellSize * 0.050f).coerceIn(1.35f, 4.6f)
             for (cell in level.mask.activeCells) {
                 drawCircle(
                     color = colors.gridDotColor,
@@ -318,14 +321,16 @@ fun PuzzleBoardCanvas(
                         headDirection = arrow.direction,
                         cellSize = layout.cellSize,
                         color = colors.error.copy(alpha = 0.25f),
-                        strokeScale = 1.75f,
-                        headScale = 1.18f
+                        strokeScale = 1.75f * bodyStrokeScale,
+                        headScale = 1.16f * bodyStrokeScale
                     )
                     drawSleekArrowPolyline(
                         points = sliced,
                         headDirection = arrow.direction,
                         cellSize = layout.cellSize,
-                        color = colors.error
+                        color = colors.error,
+                        strokeScale = bodyStrokeScale,
+                        headScale = bodyStrokeScale
                     )
                 } else {
                     val pts = arrow.cells.map { layout.centerOf(it) }
@@ -337,8 +342,8 @@ fun PuzzleBoardCanvas(
                             headDirection = arrow.direction,
                             cellSize = layout.cellSize,
                             color = colors.error.copy(alpha = pulseAlpha),
-                            strokeScale = 1.85f,
-                            headScale = 1.18f
+                            strokeScale = 1.85f * bodyStrokeScale,
+                            headScale = 1.16f * bodyStrokeScale
                         )
                     }
                     if (isHinted) {
@@ -347,21 +352,25 @@ fun PuzzleBoardCanvas(
                             headDirection = arrow.direction,
                             cellSize = layout.cellSize,
                             color = activeBlueColor.copy(alpha = hintPulse * 0.36f),
-                            strokeScale = 2.15f,
-                            headScale = 1.28f
+                            strokeScale = 2.15f * bodyStrokeScale,
+                            headScale = 1.24f * bodyStrokeScale
                         )
                         drawSleekArrowPolyline(
                             points = pts,
                             headDirection = arrow.direction,
                             cellSize = layout.cellSize,
-                            color = activeBlueColor
+                            color = activeBlueColor,
+                            strokeScale = bodyStrokeScale,
+                            headScale = bodyStrokeScale
                         )
                     } else {
                         drawSleekArrowPolyline(
                             points = pts,
                             headDirection = arrow.direction,
                             cellSize = layout.cellSize,
-                            color = stationaryColor
+                            color = stationaryColor,
+                            strokeScale = bodyStrokeScale,
+                            headScale = bodyStrokeScale
                         )
                     }
                 }
@@ -514,13 +523,19 @@ private fun computeBoardLayout(
     canvasH: Float,
     cols: Int,
     rows: Int,
-    paddingFraction: Float = 0.13f
+    paddingFraction: Float? = null
 ): BoardLayout {
-    val padX = canvasW * paddingFraction
-    val padY = canvasH * paddingFraction
+    val maxDim = max(cols, rows)
+    val resolvedPad = paddingFraction ?: when {
+        maxDim >= 14 -> 0.048f
+        maxDim >= 10 -> 0.075f
+        else -> 0.125f
+    }
+    val padX = canvasW * resolvedPad
+    val padY = canvasH * resolvedPad
     val availW = (canvasW - padX * 2f).coerceAtLeast(1f)
     val availH = (canvasH - padY * 2f).coerceAtLeast(1f)
-    val maxComfortableCell = min(canvasW, canvasH) / 8.0f
+    val maxComfortableCell = min(canvasW, canvasH) / 7.6f
     val rawCell = min(availW / cols.coerceAtLeast(1), availH / rows.coerceAtLeast(1))
     val cellSize = min(rawCell, maxComfortableCell)
     val boardW = cellSize * cols
@@ -654,7 +669,7 @@ private fun DrawScope.drawSleekArrowPolyline(
     headScale: Float = 1f
 ) {
     if (points.size < 2) return
-    val strokeW = (cellSize * 0.172f * strokeScale).coerceAtLeast(2.5f)
+    val strokeW = (cellSize * 0.168f * strokeScale).coerceAtLeast(1.85f)
     val cornerRadius = cellSize * 0.20f
     val headCenter = points.last()
 

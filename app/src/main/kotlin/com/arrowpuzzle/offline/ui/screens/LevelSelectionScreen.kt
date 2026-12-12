@@ -1,8 +1,13 @@
 package com.arrowpuzzle.offline.ui.screens
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +15,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -19,9 +23,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.Icon
@@ -41,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,8 +58,7 @@ import kotlinx.coroutines.launch
 /**
  * True Unlimited Level Selection Screen:
  * - Dynamically expands infinitely as the user scrolls down (hundreds -> thousands -> millions of procedural levels!)
- * - Zero artificial 100-level cap
- * - Quick "Current Level" jump button + Unlimited (∞) badge
+ * - Clean header: shows solved level count directly in the top-right badge (no "Unlimited" text and no redundant summary card below)
  */
 @Composable
 fun LevelSelectionScreen(
@@ -67,7 +71,6 @@ fun LevelSelectionScreen(
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
 
-    // Start with plenty of levels loaded beyond current progress, and grow seamlessly whenever scrolling near the bottom!
     var loadedCount by rememberSaveable {
         mutableIntStateOf(maxOf(240, highestUnlockedLevel + 160))
     }
@@ -94,65 +97,12 @@ fun LevelSelectionScreen(
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding()
             .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         StitchTopBar(
             title = strings.levelsTitle,
             onBack = onBack,
             trailing = {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = colors.pillSurface,
-                    border = BorderStroke(1.dp, colors.outlineVariant)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AllInclusive,
-                            contentDescription = "Unlimited",
-                            tint = colors.brightAccent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Unlimited",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.pillContent
-                        )
-                    }
-                }
-            }
-        )
-
-        // Current Progress & Instant Jump Header Card
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = colors.cardSurface,
-            border = BorderStroke(1.dp, colors.outlineVariant)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 13.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Endless Procedural Levels",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${levelRecords.size} Solved • Current: Level $highestUnlockedLevel",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.secondaryText
-                    )
-                }
-
                 Surface(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
@@ -162,28 +112,29 @@ fun LevelSelectionScreen(
                             }
                         },
                     shape = RoundedCornerShape(999.dp),
-                    color = colors.brightAccent.copy(alpha = 0.14f)
+                    color = colors.pillSurface,
+                    border = BorderStroke(1.dp, colors.outlineVariant)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.MyLocation,
-                            contentDescription = "Jump to Current",
-                            tint = colors.brightAccent,
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Solved Levels",
+                            tint = colors.success,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Lv. $highestUnlockedLevel",
+                            text = "${levelRecords.size} Solved",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.brightAccent
+                            color = colors.pillContent
                         )
                     }
                 }
             }
-        }
+        )
 
         // Virtually Infinite 4-Column Level Grid
         LazyVerticalGrid(
@@ -223,17 +174,29 @@ private fun LevelTile(
     onClick: () -> Unit
 ) {
     val colors = LocalArrowColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val tileScale by animateFloatAsState(
+        targetValue = if (pressed && isUnlocked) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "levelTileScale_$levelNumber"
+    )
 
     when {
         isCurrent -> {
             Surface(
                 modifier = Modifier
                     .aspectRatio(1f)
+                    .scale(tileScale)
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable(onClick = onClick),
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick
+                    ),
                 shape = RoundedCornerShape(16.dp),
                 color = colors.brightAccent,
-                shadowElevation = 5.dp
+                shadowElevation = if (colors.isDark) 0.dp else 5.dp
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -243,12 +206,12 @@ private fun LevelTile(
                     Text(
                         text = levelNumber.toString(),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = androidx.compose.ui.graphics.Color.White
+                        color = Color.White
                     )
                     Text(
                         text = "PLAY",
                         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
-                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.92f)
+                        color = Color.White.copy(alpha = 0.92f)
                     )
                 }
             }
@@ -257,8 +220,13 @@ private fun LevelTile(
             Surface(
                 modifier = Modifier
                     .aspectRatio(1f)
+                    .scale(tileScale)
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable(onClick = onClick),
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick
+                    ),
                 shape = RoundedCornerShape(16.dp),
                 color = colors.pillSurface,
                 border = BorderStroke(1.dp, colors.outlineVariant)
@@ -290,8 +258,13 @@ private fun LevelTile(
             Surface(
                 modifier = Modifier
                     .aspectRatio(1f)
+                    .scale(tileScale)
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable(onClick = onClick),
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick
+                    ),
                 shape = RoundedCornerShape(16.dp),
                 color = colors.cardSurface,
                 border = BorderStroke(1.dp, colors.outlineVariant)

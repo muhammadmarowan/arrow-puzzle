@@ -1,6 +1,5 @@
 package com.arrowpuzzle.offline.engine
 
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -10,12 +9,14 @@ import kotlin.math.min
  * Uses **Onion-Peeling Constructive Packing**:
  * Arrows are peeled layer-by-layer from the active board silhouette in exact valid
  * solution order. Every outer arrow naturally wraps around and blocks inner arrows
- * (forming interlocking L-bends, C-wraps, U-hooks, and straight darts covering ~95-100%
- * of the board's grid dots), while guaranteeing 100% mathematical solvability.
+ * (forming interlocking L-bends, C-wraps, U-hooks, and straight darts covering ~96-100%
+ * of the board's silhouette), while guaranteeing 100% mathematical solvability across
+ * Easy, Normal, Hard, and Expert organic & geometric shapes.
  */
 object PuzzleGenerator {
 
     private data class LevelSpec(
+        val targetTier: DifficultyTier,
         val boardScale: Int,
         val minArrowLen: Int,
         val maxArrowLen: Int,
@@ -28,8 +29,21 @@ object PuzzleGenerator {
         require(levelNumber >= 1) { "Level number must be >= 1" }
         val seed = DeterministicRng.seedForLevel(levelNumber)
         val rng = DeterministicRng(seed)
-        val shape = BoardShapeGenerator.selectShapeForLevel(levelNumber, rng)
-        val spec = specForLevel(levelNumber)
+
+        val targetTier = selectTargetTierForLevel(levelNumber)
+        val prevShape = if (levelNumber > 1) {
+            val prevSeed = DeterministicRng.seedForLevel(levelNumber - 1)
+            val prevTier = selectTargetTierForLevel(levelNumber - 1)
+            BoardShapeGenerator.selectShapeForTier(levelNumber - 1, prevTier, DeterministicRng(prevSeed))
+        } else null
+
+        val shape = BoardShapeGenerator.selectShapeForTier(
+            levelNumber = levelNumber,
+            targetTier = targetTier,
+            rng = rng,
+            avoidShape = prevShape
+        )
+        val spec = specForTierAndLevel(levelNumber, targetTier, rng)
         return generateInternal(
             levelNumber = levelNumber,
             seed = seed,
@@ -44,27 +58,32 @@ object PuzzleGenerator {
         val seed = DeterministicRng.seedForDaily(epochDay)
         val rng = DeterministicRng(seed)
         val dailyShapes = listOf(
-            BoardShape.DIAMOND,
-            BoardShape.PLUS,
-            BoardShape.CROSS_X,
-            BoardShape.HOLLOW_RING,
-            BoardShape.SPIRAL,
-            BoardShape.OCTAGON,
+            BoardShape.FISH,
+            BoardShape.BUTTERFLY,
+            BoardShape.DOG,
+            BoardShape.FLOWER,
+            BoardShape.ANCHOR,
+            BoardShape.TROPHY,
+            BoardShape.CIRCLE,
+            BoardShape.CAT,
+            BoardShape.BIRD,
+            BoardShape.TURTLE,
+            BoardShape.STAR,
+            BoardShape.CROWN,
+            BoardShape.TREE,
             BoardShape.HEART,
-            BoardShape.CHEVRON,
-            BoardShape.U_SHAPE,
-            BoardShape.H_SHAPE,
-            BoardShape.T_SHAPE,
-            BoardShape.IRREGULAR_POLYGON
+            BoardShape.LABYRINTH
         )
         val shape = dailyShapes[rng.nextInt(dailyShapes.size)]
+        val scale = 13 + rng.nextInt(4) // 13..16 showcase daily puzzle
         val spec = LevelSpec(
-            boardScale = 7 + rng.nextInt(2), // 7 or 8
+            targetTier = DifficultyTier.HARD,
+            boardScale = scale,
             minArrowLen = 3,
-            maxArrowLen = 10,
-            bendPreference = 0.65f,
-            targetMinDepth = 5,
-            candidateAttempts = 5
+            maxArrowLen = 11,
+            bendPreference = 0.72f,
+            targetMinDepth = 6,
+            candidateAttempts = 2
         )
         return generateInternal(
             levelNumber = 0,
@@ -76,60 +95,100 @@ object PuzzleGenerator {
         )
     }
 
-    private fun specForLevel(levelNumber: Int): LevelSpec = when {
-        levelNumber == 1 -> LevelSpec(
-            boardScale = 4,
-            minArrowLen = 3,
-            maxArrowLen = 6,
-            bendPreference = 0.50f,
-            targetMinDepth = 2,
-            candidateAttempts = 4
-        )
-        levelNumber <= 4 -> LevelSpec(
-            boardScale = 5,
-            minArrowLen = 3,
-            maxArrowLen = 9,
-            bendPreference = 0.60f,
-            targetMinDepth = 3,
-            candidateAttempts = 4
-        )
-        levelNumber <= 12 -> LevelSpec(
-            boardScale = 6,
-            minArrowLen = 3,
-            maxArrowLen = 10,
-            bendPreference = 0.65f,
-            targetMinDepth = 4,
-            candidateAttempts = 4
-        )
-        levelNumber <= 28 -> LevelSpec(
-            boardScale = 7,
-            minArrowLen = 3,
-            maxArrowLen = 11,
-            bendPreference = 0.68f,
-            targetMinDepth = 5,
-            candidateAttempts = 4
-        )
-        levelNumber <= 60 -> LevelSpec(
-            boardScale = 8,
-            minArrowLen = 3,
-            maxArrowLen = 12,
-            bendPreference = 0.72f,
-            targetMinDepth = 6,
-            candidateAttempts = 4
-        )
-        else -> {
-            val wave = (levelNumber - 1) % 6
-            val scale = when (wave) {
-                0, 3 -> 8
-                else -> 9
+    /**
+     * Deterministically selects a varied difficulty tier for [levelNumber].
+     * After onboarding Levels 1-2, levels dynamically mix Easy, Normal, Hard, and Expert
+     * so gameplay stays fresh, exciting, and unpredictable across unlimited levels.
+     */
+    private fun selectTargetTierForLevel(levelNumber: Int): DifficultyTier {
+        return when (levelNumber) {
+            1 -> DifficultyTier.EASY
+            2 -> DifficultyTier.EASY
+            3 -> DifficultyTier.MEDIUM
+            4 -> DifficultyTier.HARD
+            5 -> DifficultyTier.MEDIUM
+            6 -> DifficultyTier.EASY
+            7 -> DifficultyTier.HARD
+            8 -> DifficultyTier.EXPERT
+            9 -> DifficultyTier.MEDIUM
+            10 -> DifficultyTier.HARD
+            else -> {
+                val tierRng = DeterministicRng(DeterministicRng.seedForLevel(levelNumber) xor 0x3C6EF372FE94F82AL)
+                val roll = tierRng.nextInt(100)
+                when {
+                    roll < 22 -> DifficultyTier.EASY
+                    roll < 52 -> DifficultyTier.MEDIUM
+                    roll < 82 -> DifficultyTier.HARD
+                    else -> DifficultyTier.EXPERT
+                }
             }
-            LevelSpec(
-                boardScale = scale,
+        }
+    }
+
+    private fun specForTierAndLevel(
+        levelNumber: Int,
+        targetTier: DifficultyTier,
+        rng: DeterministicRng
+    ): LevelSpec {
+        if (levelNumber == 1) {
+            return LevelSpec(
+                targetTier = DifficultyTier.EASY,
+                boardScale = 5,
+                minArrowLen = 3,
+                maxArrowLen = 6,
+                bendPreference = 0.52f,
+                targetMinDepth = 2,
+                candidateAttempts = 3
+            )
+        }
+        if (levelNumber == 2) {
+            return LevelSpec(
+                targetTier = DifficultyTier.EASY,
+                boardScale = 6,
+                minArrowLen = 3,
+                maxArrowLen = 7,
+                bendPreference = 0.58f,
+                targetMinDepth = 3,
+                candidateAttempts = 3
+            )
+        }
+
+        return when (targetTier) {
+            DifficultyTier.EASY -> LevelSpec(
+                targetTier = targetTier,
+                boardScale = rng.nextInt(5, 8), // 5..7
+                minArrowLen = 3,
+                maxArrowLen = 8,
+                bendPreference = 0.58f,
+                targetMinDepth = 3,
+                candidateAttempts = 3
+            )
+            DifficultyTier.MEDIUM -> LevelSpec(
+                targetTier = targetTier,
+                boardScale = rng.nextInt(9, 12), // 9..11
+                minArrowLen = 3,
+                maxArrowLen = 10,
+                bendPreference = 0.66f,
+                targetMinDepth = 5,
+                candidateAttempts = 3
+            )
+            DifficultyTier.HARD -> LevelSpec(
+                targetTier = targetTier,
+                boardScale = rng.nextInt(13, 16), // 13..15
+                minArrowLen = 3,
+                maxArrowLen = 11,
+                bendPreference = 0.72f,
+                targetMinDepth = 7,
+                candidateAttempts = 2
+            )
+            DifficultyTier.EXPERT, DifficultyTier.MASTER -> LevelSpec(
+                targetTier = targetTier,
+                boardScale = rng.nextInt(16, 19), // 16..18
                 minArrowLen = 3,
                 maxArrowLen = 12,
-                bendPreference = 0.74f,
-                targetMinDepth = 7,
-                candidateAttempts = 4
+                bendPreference = 0.76f,
+                targetMinDepth = 9,
+                candidateAttempts = 2
             )
         }
     }
@@ -174,10 +233,11 @@ object PuzzleGenerator {
     }
 
     private fun computeFitness(metrics: DifficultyMetrics, spec: LevelSpec): Float {
-        val coverageScore = metrics.coverageRatio * 45f
-        val depthScore = min(metrics.dependencyDepth, spec.targetMinDepth + 4) * 5.5f
-        val bendScore = metrics.bendRatio * 18f
-        return coverageScore + depthScore + bendScore
+        val coverageScore = metrics.coverageRatio * 48f
+        val depthScore = min(metrics.dependencyDepth, spec.targetMinDepth + 5) * 4.5f
+        val bendScore = metrics.bendRatio * 16f
+        val tierMatchBonus = if (metrics.tier == spec.targetTier) 12f else 0f
+        return coverageScore + depthScore + bendScore + tierMatchBonus
     }
 
     private data class ExitCandidate(
@@ -188,34 +248,62 @@ object PuzzleGenerator {
     )
 
     /**
-     * Peels interlocking multi-bend arrows from the outside inward.
-     * At every step, any arrow chosen has a 100% clear forward ray with respect to
-     * ALL remaining cells (its own body + all inner arrows), guaranteeing acyclicity!
+     * Fast array-backed Onion-Peeling algorithm:
+     * Peels interlocking multi-bend arrows from the outside inward in < 1ms even on 18x18 silhouettes.
+     * Every chosen arrow has a 100% clear forward ray with respect to all remaining cells,
+     * guaranteeing mathematical acyclicity and solvability.
      */
     private fun peelLabyrinthArrows(
         mask: BoardMask,
         spec: LevelSpec,
         rng: DeterministicRng
     ): List<ArrowPiece> {
-        val remaining = LinkedHashSet<GridCell>(mask.activeCells)
+        val w = mask.width
+        val h = mask.height
+        val inRemaining = BooleanArray(w * h)
+        val remaining = LinkedHashSet<GridCell>(mask.activeCells.size)
+        for (cell in mask.activeCells) {
+            if (cell.col in 0 until w && cell.row in 0 until h) {
+                inRemaining[cell.row * w + cell.col] = true
+                remaining.add(cell)
+            }
+        }
+
         val peeled = ArrayList<ArrowPiece>()
         var nextId = 1
 
-        fun degreeInRemaining(cell: GridCell): Int =
-            Direction.entries.count { cell.step(it) in remaining }
+        fun hasCell(col: Int, row: Int): Boolean =
+            col in 0 until w && row in 0 until h && inRemaining[row * w + col]
+
+        fun degreeInRemaining(cell: GridCell): Int {
+            var deg = 0
+            val c = cell.col
+            val r = cell.row
+            if (hasCell(c, r - 1)) deg++
+            if (hasCell(c, r + 1)) deg++
+            if (hasCell(c - 1, r)) deg++
+            if (hasCell(c + 1, r)) deg++
+            return deg
+        }
 
         fun pruneIsolatedSingles() {
-            val singles = remaining.filter { c ->
-                Direction.entries.none { d -> c.step(d) in remaining }
+            val iter = remaining.iterator()
+            while (iter.hasNext()) {
+                val c = iter.next()
+                if (degreeInRemaining(c) == 0) {
+                    inRemaining[c.row * w + c.col] = false
+                    iter.remove()
+                }
             }
-            remaining.removeAll(singles.toSet())
         }
 
         fun isRayClearOfRemaining(head: GridCell, dir: Direction): Boolean {
-            var cur = head.step(dir)
-            while (cur.col in 0 until mask.width && cur.row in 0 until mask.height) {
-                if (cur in remaining) return false
-                cur = cur.step(dir)
+            var col = head.col + dir.dx
+            var row = head.row + dir.dy
+            while (col in 0 until w && row in 0 until h) {
+                if (inRemaining[row * w + col]) return false
+                col += dir.dx
+                row += dir.dy
             }
             return true
         }
@@ -223,25 +311,24 @@ object PuzzleGenerator {
         pruneIsolatedSingles()
 
         while (remaining.size >= 2) {
-            // Collect valid (head, dir) candidates whose forward ray hits ZERO remaining cells
             val candidates = ArrayList<ExitCandidate>()
             for (head in remaining) {
                 val headDeg = degreeInRemaining(head)
                 for (dir in Direction.entries) {
-                    val neck = head.step(dir.opposite)
-                    if (neck !in remaining) continue
+                    val opp = dir.opposite
+                    val neckCol = head.col + opp.dx
+                    val neckRow = head.row + opp.dy
+                    if (!hasCell(neckCol, neckRow)) continue
                     if (!isRayClearOfRemaining(head, dir)) continue
 
-                    // Prefer boundary/corner heads (lower degree) so outer layers wrap cleanly around the core
                     val degBonus = (4 - headDeg) * 2.2f
                     val jitter = rng.nextFloat() * 2.5f
-                    candidates.add(ExitCandidate(head, neck, dir, degBonus + jitter))
+                    candidates.add(ExitCandidate(head, GridCell(neckCol, neckRow), dir, degBonus + jitter))
                 }
             }
 
             if (candidates.isEmpty()) break
 
-            // Pick among top boundary candidates
             candidates.sortByDescending { it.boundaryScore }
             val pickIdx = rng.nextInt(min(6, candidates.size))
             val chosen = candidates[pickIdx]
@@ -257,21 +344,26 @@ object PuzzleGenerator {
                 neck = chosen.neck,
                 targetLen = targetLen,
                 bendPreference = spec.bendPreference,
-                remaining = remaining,
+                w = w,
+                h = h,
+                inRemaining = inRemaining,
                 rng = rng
             )
 
-            val arrow = ArrowPiece(
-                id = nextId++,
-                cells = bodyTailToHead,
-                colorSlot = 0
+            peeled.add(
+                ArrowPiece(
+                    id = nextId++,
+                    cells = bodyTailToHead,
+                    colorSlot = 0
+                )
             )
-            peeled.add(arrow)
-            remaining.removeAll(bodyTailToHead.toSet())
+            for (c in bodyTailToHead) {
+                inRemaining[c.row * w + c.col] = false
+                remaining.remove(c)
+            }
             pruneIsolatedSingles()
         }
 
-        // Shuffle IDs/order deterministically so internal array order doesn't trivially reveal solution order
         val shuffled = peeled.toMutableList()
         rng.shuffle(shuffled)
         return shuffled.mapIndexed { idx, piece ->
@@ -279,40 +371,47 @@ object PuzzleGenerator {
         }
     }
 
-    /**
-     * Walks backwards from [head] -> [neck] -> ... -> tail inside [remaining],
-     * hugging the perimeter so outer arrows form sleek L / C / U wraps around inner arrows
-     * without fragmenting the remaining core into 1-cell islands.
-     */
     private fun traceBoundaryHuggingPath(
         head: GridCell,
         neck: GridCell,
         targetLen: Int,
         bendPreference: Float,
-        remaining: Set<GridCell>,
+        w: Int,
+        h: Int,
+        inRemaining: BooleanArray,
         rng: DeterministicRng
     ): List<GridCell> {
         val visited = LinkedHashSet<GridCell>(targetLen + 2)
         visited.add(head)
         visited.add(neck)
 
+        fun isAvailable(cell: GridCell): Boolean =
+            cell.col in 0 until w &&
+                cell.row in 0 until h &&
+                inRemaining[cell.row * w + cell.col] &&
+                cell !in visited
+
         var current = neck
         var prevDir = Direction.between(head, neck)
 
         while (visited.size < targetLen) {
-            val validMoves = ArrayList<Pair<Direction, Float>>()
+            var bestDir: Direction? = null
+            var bestScore = Float.NEGATIVE_INFINITY
+
             for (d in Direction.entries) {
                 val nxt = current.step(d)
-                if (nxt !in remaining || nxt in visited) continue
+                if (!isAvailable(nxt)) continue
 
-                // Check if stepping to nxt would strand any neighbor of current as an isolated 1-cell orphan
                 var createsOrphan = false
                 for (checkDir in Direction.entries) {
                     val adj = current.step(checkDir)
-                    if (adj == nxt || adj !in remaining || adj in visited) continue
-                    val adjRemainingNeighbors = Direction.entries.count { nd ->
+                    if (adj == nxt || !isAvailable(adj)) continue
+                    var adjRemainingNeighbors = 0
+                    for (nd in Direction.entries) {
                         val nn = adj.step(nd)
-                        nn in remaining && nn !in visited && nn != nxt
+                        if (nn != nxt && isAvailable(nn)) {
+                            adjRemainingNeighbors++
+                        }
                     }
                     if (adjRemainingNeighbors == 0) {
                         createsOrphan = true
@@ -320,14 +419,13 @@ object PuzzleGenerator {
                     }
                 }
 
-                // Count how many free neighbors nxt itself has (lower = hugs boundary & rescues leaves!)
-                val nxtFreeDeg = Direction.entries.count { nd ->
-                    val nn = nxt.step(nd)
-                    nn in remaining && nn !in visited
+                var nxtFreeDeg = 0
+                for (nd in Direction.entries) {
+                    if (isAvailable(nxt.step(nd))) nxtFreeDeg++
                 }
 
                 var score = (4 - nxtFreeDeg) * 3.0f + rng.nextFloat() * 1.4f
-                if (nxtFreeDeg == 0) score += 6.0f // Immediately absorb dead-end leaf!
+                if (nxtFreeDeg == 0) score += 6.0f
                 if (createsOrphan) score -= 12.0f
                 val isTurn = d != prevDir
                 if (isTurn && rng.nextBoolean(bendPreference)) {
@@ -336,18 +434,19 @@ object PuzzleGenerator {
                     score += 1.8f
                 }
 
-                validMoves.add(d to score)
+                if (score > bestScore) {
+                    bestScore = score
+                    bestDir = d
+                }
             }
 
-            if (validMoves.isEmpty()) break
-            val bestDir = validMoves.maxBy { it.second }.first
-            val nextCell = current.step(bestDir)
+            val chosenDir = bestDir ?: break
+            val nextCell = current.step(chosenDir)
             visited.add(nextCell)
-            prevDir = bestDir
+            prevDir = chosenDir
             current = nextCell
         }
 
-        // visited is [head, neck, ..., tail]; reverse so it's [tail, ..., neck, head]
         val list = visited.toMutableList()
         list.reverse()
         return list
@@ -360,24 +459,13 @@ object PuzzleGenerator {
         dailyEpochDay: Long?
     ): PuzzleLevel {
         val mask = BoardShapeGenerator.generateMask(BoardShape.SQUARE, 5, DeterministicRng(seed))
-        // Clean interlocking labyrinth matching the video's Level 2 structure
         val arrows = listOf(
             ArrowPiece(1, listOf(GridCell(3, 0), GridCell(4, 0), GridCell(4, 1), GridCell(4, 2), GridCell(4, 3), GridCell(4, 4)), 0),
-            ArrowPiece(2, listOf(GridCell(2, 3), GridCell(3, 3)), 1),
-            ArrowPiece(3, listOf(GridCell(3, 4), GridCell(2, 4), GridCell(1, 4), GridCell(0, 4), GridCell(0, 3), GridCell(0, 2), GridCell(0, 1), GridCell(0, 0), GridCell(1, 0), GridCell(2, 0)), 0),
+            ArrowPiece(2, listOf(GridCell(3, 4), GridCell(2, 4), GridCell(1, 4), GridCell(0, 4), GridCell(0, 3), GridCell(0, 2), GridCell(0, 1), GridCell(0, 0), GridCell(1, 0), GridCell(2, 0)), 1),
+            ArrowPiece(3, listOf(GridCell(2, 3), GridCell(3, 3)), 0),
             ArrowPiece(4, listOf(GridCell(3, 2), GridCell(3, 1), GridCell(2, 1), GridCell(1, 1)), 1),
-            ArrowPiece(5, listOf(GridCell(1, 3), GridCell(1, 2)), 0),
-            ArrowPiece(6, listOf(GridCell(2, 2), GridCell(2, 3)).let { listOf(GridCell(2, 1), GridCell(2, 2)) }, 1)
-        ).let {
-            // Strictly non-overlapping 5x5 interlocking spiral
-            listOf(
-                ArrowPiece(1, listOf(GridCell(3, 0), GridCell(4, 0), GridCell(4, 1), GridCell(4, 2), GridCell(4, 3), GridCell(4, 4)), 0),
-                ArrowPiece(2, listOf(GridCell(3, 4), GridCell(2, 4), GridCell(1, 4), GridCell(0, 4), GridCell(0, 3), GridCell(0, 2), GridCell(0, 1), GridCell(0, 0), GridCell(1, 0), GridCell(2, 0)), 1),
-                ArrowPiece(3, listOf(GridCell(2, 3), GridCell(3, 3)), 0),
-                ArrowPiece(4, listOf(GridCell(3, 2), GridCell(3, 1), GridCell(2, 1), GridCell(1, 1)), 1),
-                ArrowPiece(5, listOf(GridCell(2, 2), GridCell(1, 2), GridCell(1, 3)), 0)
-            )
-        }
+            ArrowPiece(5, listOf(GridCell(2, 2), GridCell(1, 2), GridCell(1, 3)), 0)
+        )
         val solve = PuzzleSolver.solveArrows(arrows, mask.width, mask.height)
         val metrics = PuzzleSolver.evaluateDifficulty(mask, arrows, solve)
         return PuzzleLevel(

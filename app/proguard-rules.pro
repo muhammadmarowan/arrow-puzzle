@@ -1,5 +1,6 @@
-# Keep kotlinx.serialization models
--keepattributes *Annotation*, InnerClasses
+# Keep transparent open-source symbol names for clean Play Protect static analysis while shrinking unused code
+-dontobfuscate
+-keepattributes *Annotation*, InnerClasses, SourceFile, LineNumberTable
 -dontnote kotlinx.serialization.AnnotationsKt
 -keepclassmembers class kotlinx.serialization.json.** {
     *** Companion;

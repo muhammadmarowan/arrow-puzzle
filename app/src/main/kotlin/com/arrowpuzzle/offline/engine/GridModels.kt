@@ -85,7 +85,21 @@ enum class BoardShape(val displayName: String) {
     HEART("Heart"),
     CHEVRON("Chevron"),
     STAIRCASE("Staircase"),
-    IRREGULAR_POLYGON("Polygon")
+    IRREGULAR_POLYGON("Polygon"),
+    CIRCLE("Circle"),
+    FISH("Fish"),
+    BUTTERFLY("Butterfly"),
+    DOG("Puppy"),
+    CAT("Cat"),
+    BIRD("Bird"),
+    TURTLE("Turtle"),
+    FLOWER("Flower"),
+    STAR("Star"),
+    ANCHOR("Anchor"),
+    TROPHY("Trophy"),
+    CROWN("Crown"),
+    TREE("Tree"),
+    LABYRINTH("Labyrinth")
 }
 
 @Serializable

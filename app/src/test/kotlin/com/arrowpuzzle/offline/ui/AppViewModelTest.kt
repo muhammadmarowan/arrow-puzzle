@@ -67,11 +67,16 @@ class AppViewModelTest {
         }
         advanceTimeBy(1500L)
         runCurrent()
+        waitUntil { vm.uiState.value.session?.level?.levelNumber == 2 }
 
-        assertEquals(AppRoute.LEVEL_COMPLETE, vm.uiState.value.route)
+        // Auto-advances straight to Level 2 in GAMEPLAY without stopping on a Next Level screen!
+        assertEquals(AppRoute.GAMEPLAY, vm.uiState.value.route)
+        assertEquals(2, vm.uiState.value.session?.level?.levelNumber)
         assertEquals(2, vm.uiState.value.settings.highestUnlockedLevel)
         assertEquals(1, vm.uiState.value.stats.levelsCompleted)
         assertTrue(vm.uiState.value.stats.bestScore >= 100)
+        vm.goHome()
+        runCurrent()
     }
 
     @Test
@@ -143,7 +148,7 @@ class AppViewModelTest {
         advanceTimeBy(1500L)
         runCurrent()
 
-        assertEquals(AppRoute.LEVEL_COMPLETE, vm.uiState.value.route)
+        assertEquals(AppRoute.DAILY_CHALLENGE, vm.uiState.value.route)
         assertTrue(vm.uiState.value.dailyRecords[epochDay]?.completed == true)
 
         assertTrue(

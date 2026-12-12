@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.SoundPool
 import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -20,8 +21,13 @@ import kotlin.math.sin
 
 /**
  * 100% offline procedural audio & haptic engine.
- * Synthesizes clean, tactile PCM sound effects into SoundPool and provides
- * an optional soft ambient pentatonic puzzle loop via AudioTrack.
+ *
+ * - Distinct UI exploration sound: crisp, soft crystal UI tap (NO vibration).
+ * - Distinct puzzle-solving sounds: warm resonant marimba-pop glide when clearing arrows,
+ *   and bright harmonic victory chime when completing a puzzle.
+ * - Reliable Android 8-17 puzzle haptics using VibrationAttributes.USAGE_MEDIA (API 33+)
+ *   and AudioAttributes.USAGE_GAME (API 26-32) so vibration fires reliably across all OEMs
+ *   strictly during puzzle gameplay/completion and NEVER during normal UI browsing.
  */
 class SoundEngine(private val context: Context) {
 
@@ -29,8 +35,8 @@ class SoundEngine(private val context: Context) {
     @Volatile var vibrationEnabled: Boolean = true
 
     private var soundPool: SoundPool? = null
-    private var clickId = 0
-    private var clearId = 0
+    private var uiClickId = 0
+    private var arrowClearId = 0
     private var errorId = 0
     private var hintId = 0
     private var completeId = 0
@@ -55,57 +61,73 @@ class SoundEngine(private val context: Context) {
                 .build()
             soundPool = pool
 
-            val cacheDir = File(context.cacheDir, "sfx_v1").apply { mkdirs() }
-            clickId = loadWav(pool, File(cacheDir, "click.wav")) { synthesizeClick() }
-            clearId = loadWav(pool, File(cacheDir, "clear.wav")) { synthesizeArrowClear() }
-            errorId = loadWav(pool, File(cacheDir, "error.wav")) { synthesizeBlockedError() }
-            hintId = loadWav(pool, File(cacheDir, "hint.wav")) { synthesizeHintChime() }
-            completeId = loadWav(pool, File(cacheDir, "complete.wav")) { synthesizeLevelComplete() }
-            gameOverId = loadWav(pool, File(cacheDir, "gameover.wav")) { synthesizeGameOver() }
+            val cacheDir = File(context.cacheDir, "sfx_v2").apply { mkdirs() }
+            uiClickId = loadWav(pool, File(cacheDir, "ui_explore_click.wav")) { synthesizeUiExploreTap() }
+            arrowClearId = loadWav(pool, File(cacheDir, "puzzle_arrow_clear.wav")) { synthesizeArrowClear() }
+            errorId = loadWav(pool, File(cacheDir, "puzzle_blocked.wav")) { synthesizeBlockedError() }
+            hintId = loadWav(pool, File(cacheDir, "puzzle_hint.wav")) { synthesizeHintChime() }
+            completeId = loadWav(pool, File(cacheDir, "puzzle_solve_fanfare.wav")) { synthesizePuzzleSolvedFanfare() }
+            gameOverId = loadWav(pool, File(cacheDir, "puzzle_gameover.wav")) { synthesizeGameOver() }
         }
     }
 
+    /** Subtle, crisp sound for UI exploration & navigation — intentionally NO vibration. */
     fun playButtonClick() {
-        if (soundEnabled && clickId != 0) {
-            soundPool?.play(clickId, 0.55f, 0.55f, 1, 0, 1.0f)
+        if (soundEnabled && uiClickId != 0) {
+            soundPool?.play(uiClickId, 0.50f, 0.50f, 1, 0, 1.0f)
         }
-        vibrate(14L, 60)
     }
 
+    /** Distinct warm tonal pop when clearing an arrow on the puzzle board. */
     fun playArrowClear(comboStep: Int = 0) {
-        if (soundEnabled && clearId != 0) {
-            val pitch = (1.0f + (comboStep % 8) * 0.045f).coerceIn(0.95f, 1.45f)
-            soundPool?.play(clearId, 0.78f, 0.78f, 1, 0, pitch)
+        if (soundEnabled && arrowClearId != 0) {
+            val pitch = (0.96f + (comboStep % 8) * 0.045f).coerceIn(0.95f, 1.38f)
+            soundPool?.play(arrowClearId, 0.80f, 0.80f, 1, 0, pitch)
         }
-        vibrate(22L, 95)
+        vibratePulse(durationMs = 38L, amplitude = 190)
     }
 
+    /** Tactile feedback when tapping a blocked arrow during puzzle solving. */
     fun playBlockedError() {
         if (soundEnabled && errorId != 0) {
             soundPool?.play(errorId, 0.85f, 0.85f, 1, 0, 1.0f)
         }
-        vibrate(55L, 180)
+        vibrateWaveform(
+            timings = longArrayOf(0L, 45L, 38L, 58L),
+            amplitudes = intArrayOf(0, 225, 0, 255)
+        )
     }
 
     fun playHint() {
         if (soundEnabled && hintId != 0) {
-            soundPool?.play(hintId, 0.75f, 0.75f, 1, 0, 1.0f)
+            soundPool?.play(hintId, 0.78f, 0.78f, 1, 0, 1.0f)
         }
-        vibrate(25L, 100)
     }
 
+    /** Celebratory puzzle-solved fanfare + unmistakable multi-pulse victory vibration. */
     fun playLevelComplete() {
         if (soundEnabled && completeId != 0) {
-            soundPool?.play(completeId, 0.9f, 0.9f, 2, 0, 1.0f)
+            soundPool?.play(completeId, 0.94f, 0.94f, 2, 0, 1.0f)
         }
-        vibratePattern(longArrayOf(0, 30, 50, 40, 50, 65))
+        vibrateWaveform(
+            timings = longArrayOf(0L, 55L, 42L, 68L, 42L, 115L),
+            amplitudes = intArrayOf(0, 220, 0, 240, 0, 255)
+        )
     }
 
     fun playGameOver() {
         if (soundEnabled && gameOverId != 0) {
             soundPool?.play(gameOverId, 0.85f, 0.85f, 2, 0, 1.0f)
         }
-        vibratePattern(longArrayOf(0, 80, 60, 110))
+        vibrateWaveform(
+            timings = longArrayOf(0L, 75L, 55L, 110L),
+            amplitudes = intArrayOf(0, 230, 0, 255)
+        )
+    }
+
+    /** Quick confirmation pulse when user toggles Vibration ON in Settings. */
+    fun playVibrationPreview() {
+        vibratePulse(durationMs = 55L, amplitude = 235)
     }
 
     fun setMusicEnabled(enabled: Boolean) {
@@ -180,21 +202,48 @@ class SoundEngine(private val context: Context) {
         soundPool = null
     }
 
-    private fun vibrate(durationMs: Long, amplitude: Int) {
+    private fun vibratePulse(durationMs: Long, amplitude: Int) {
         if (!vibrationEnabled) return
         runCatching {
             val vib = getVibrator() ?: return
             if (!vib.hasVibrator()) return
-            vib.vibrate(VibrationEffect.createOneShot(durationMs, amplitude.coerceIn(1, 255)))
+            val resolvedAmp = if (vib.hasAmplitudeControl()) {
+                amplitude.coerceIn(1, 255)
+            } else {
+                VibrationEffect.DEFAULT_AMPLITUDE
+            }
+            val effect = VibrationEffect.createOneShot(durationMs, resolvedAmp)
+            dispatchVibration(vib, effect)
         }
     }
 
-    private fun vibratePattern(timings: LongArray) {
+    private fun vibrateWaveform(timings: LongArray, amplitudes: IntArray) {
         if (!vibrationEnabled) return
         runCatching {
             val vib = getVibrator() ?: return
             if (!vib.hasVibrator()) return
-            vib.vibrate(VibrationEffect.createWaveform(timings, -1))
+            val effect = if (vib.hasAmplitudeControl() && timings.size == amplitudes.size) {
+                VibrationEffect.createWaveform(timings, amplitudes, -1)
+            } else {
+                VibrationEffect.createWaveform(timings, -1)
+            }
+            dispatchVibration(vib, effect)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun dispatchVibration(vib: Vibrator, effect: VibrationEffect) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val attrs = VibrationAttributes.Builder()
+                .setUsage(VibrationAttributes.USAGE_MEDIA)
+                .build()
+            vib.vibrate(effect, attrs)
+        } else {
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            vib.vibrate(effect, audioAttrs)
         }
     }
 
@@ -216,43 +265,45 @@ class SoundEngine(private val context: Context) {
         return pool.load(file.absolutePath, 1)
     }
 
-    private fun synthesizeClick(): ShortArray {
-        val dur = 0.045
+    /** Delicate high-glass UI tap distinct from gameplay sounds. */
+    private fun synthesizeUiExploreTap(): ShortArray {
+        val dur = 0.038
         val n = (SAMPLE_RATE * dur).toInt()
         return ShortArray(n) { i ->
             val t = i.toDouble() / SAMPLE_RATE
-            val env = exp(-t * 85.0)
-            val wave = sin(2.0 * PI * 760.0 * t) * 0.65 + sin(2.0 * PI * 1520.0 * t) * 0.25
-            (wave * env * 22000.0).toInt().coerceIn(-32767, 32767).toShort()
+            val env = exp(-t * 115.0) * (1.0 - exp(-t * 900.0))
+            val wave = sin(2.0 * PI * 1180.0 * t) * 0.70 + sin(2.0 * PI * 2360.0 * t) * 0.30
+            (wave * env * 19500.0).toInt().coerceIn(-32767, 32767).toShort()
         }
     }
 
+    /** Warm wooden-marimba upward glide when an arrow flies clear off the board. */
     private fun synthesizeArrowClear(): ShortArray {
-        val dur = 0.16
+        val dur = 0.14
         val n = (SAMPLE_RATE * dur).toInt()
         return ShortArray(n) { i ->
             val t = i.toDouble() / SAMPLE_RATE
-            val freq = 420.0 + 520.0 * (t / dur)
-            val env = sin(PI * (t / dur).coerceIn(0.0, 1.0)) * exp(-t * 14.0)
-            val wave = sin(2.0 * PI * freq * t) * 0.72 + sin(2.0 * PI * freq * 1.5 * t) * 0.28
-            (wave * env * 26000.0).toInt().coerceIn(-32767, 32767).toShort()
+            val freq = 360.0 + 460.0 * (t / dur)
+            val env = sin(PI * (t / dur).coerceIn(0.0, 1.0)) * exp(-t * 15.0)
+            val wave = sin(2.0 * PI * freq * t) * 0.78 + sin(2.0 * PI * freq * 2.0 * t) * 0.22
+            (wave * env * 25500.0).toInt().coerceIn(-32767, 32767).toShort()
         }
     }
 
     private fun synthesizeBlockedError(): ShortArray {
-        val dur = 0.17
+        val dur = 0.16
         val n = (SAMPLE_RATE * dur).toInt()
         return ShortArray(n) { i ->
             val t = i.toDouble() / SAMPLE_RATE
-            val freq = 185.0 - 55.0 * (t / dur)
+            val freq = 180.0 - 52.0 * (t / dur)
             val env = exp(-t * 22.0)
-            val wave = sin(2.0 * PI * freq * t) * 0.7 + sin(2.0 * PI * freq * 1.41 * t) * 0.3
-            (wave * env * 26000.0).toInt().coerceIn(-32767, 32767).toShort()
+            val wave = sin(2.0 * PI * freq * t) * 0.72 + sin(2.0 * PI * freq * 1.42 * t) * 0.28
+            (wave * env * 25000.0).toInt().coerceIn(-32767, 32767).toShort()
         }
     }
 
     private fun synthesizeHintChime(): ShortArray {
-        val dur = 0.28
+        val dur = 0.26
         val n = (SAMPLE_RATE * dur).toInt()
         return ShortArray(n) { i ->
             val t = i.toDouble() / SAMPLE_RATE
@@ -265,27 +316,32 @@ class SoundEngine(private val context: Context) {
         }
     }
 
-    private fun synthesizeLevelComplete(): ShortArray {
-        val notes = doubleArrayOf(523.25, 659.25, 783.99, 1046.50) // C5 E5 G5 C6
-        val dur = 0.65
+    /** Sparkling 5-note major-9th victory bell arpeggio when a puzzle is solved. */
+    private fun synthesizePuzzleSolvedFanfare(): ShortArray {
+        val notes = doubleArrayOf(523.25, 659.25, 783.99, 987.77, 1318.51) // C5 E5 G5 B5 E6
+        val dur = 0.78
         val n = (SAMPLE_RATE * dur).toInt()
         return ShortArray(n) { i ->
             val t = i.toDouble() / SAMPLE_RATE
             var acc = 0.0
             notes.forEachIndexed { idx, freq ->
-                val start = idx * 0.095
+                val start = idx * 0.075
                 if (t >= start) {
                     val u = t - start
-                    val env = exp(-u * 7.5) * (1.0 - exp(-u * 120.0))
-                    acc += (sin(2.0 * PI * freq * u) * 0.75 + sin(2.0 * PI * freq * 2.0 * u) * 0.2) * env
+                    val env = exp(-u * 6.4) * (1.0 - exp(-u * 150.0))
+                    acc += (
+                        sin(2.0 * PI * freq * u) * 0.72 +
+                            sin(2.0 * PI * freq * 2.0 * u) * 0.20 +
+                            sin(2.0 * PI * freq * 3.0 * u) * 0.08
+                        ) * env
                 }
             }
-            (acc * 14000.0).toInt().coerceIn(-32767, 32767).toShort()
+            (acc * 13500.0).toInt().coerceIn(-32767, 32767).toShort()
         }
     }
 
     private fun synthesizeGameOver(): ShortArray {
-        val notes = doubleArrayOf(392.0, 349.23, 293.66) // G4 F4 D4
+        val notes = doubleArrayOf(392.0, 349.23, 293.66)
         val dur = 0.55
         val n = (SAMPLE_RATE * dur).toInt()
         return ShortArray(n) { i ->
@@ -303,15 +359,14 @@ class SoundEngine(private val context: Context) {
         }
     }
 
-    /** Generates a seamless 8-second calm pentatonic ambient pad loop. */
     private fun synthesizeAmbientLoop(): ShortArray {
         val dur = 8.0
         val n = (SAMPLE_RATE * dur).toInt()
         val chords = arrayOf(
-            doubleArrayOf(261.63, 329.63, 392.00), // C maj
-            doubleArrayOf(220.00, 261.63, 329.63), // A min
-            doubleArrayOf(174.61, 220.00, 261.63), // F maj
-            doubleArrayOf(196.00, 246.94, 293.66)  // G maj
+            doubleArrayOf(261.63, 329.63, 392.00),
+            doubleArrayOf(220.00, 261.63, 329.63),
+            doubleArrayOf(174.61, 220.00, 261.63),
+            doubleArrayOf(196.00, 246.94, 293.66)
         )
         return ShortArray(n) { i ->
             val t = i.toDouble() / SAMPLE_RATE
@@ -323,7 +378,6 @@ class SoundEngine(private val context: Context) {
             for (f in chord) {
                 acc += sin(2.0 * PI * f * t) * 0.33
             }
-            // Gentle chime pluck on each chord boundary
             val pluck = sin(2.0 * PI * (chord[2] * 2.0) * local) * exp(-local * 4.5) * 0.25
             ((acc * env + pluck) * 9000.0).toInt().coerceIn(-32767, 32767).toShort()
         }
@@ -338,8 +392,8 @@ class SoundEngine(private val context: Context) {
             put("WAVE".toByteArray())
             put("fmt ".toByteArray())
             putInt(16)
-            putShort(1) // PCM
-            putShort(1) // Mono
+            putShort(1)
+            putShort(1)
             putInt(SAMPLE_RATE)
             putInt(SAMPLE_RATE * 2)
             putShort(2)

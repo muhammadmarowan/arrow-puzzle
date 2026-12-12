@@ -5,16 +5,11 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.os.Build
-import android.provider.Settings
-import androidx.core.content.FileProvider
 import com.arrowpuzzle.offline.BuildConfig
 import com.arrowpuzzle.offline.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import java.io.File
-import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -116,72 +111,17 @@ object GitHubService {
     }
 
     /**
-     * Downloads the release APK into cacheDir/updates and triggers the Android Package Installer.
+     * Opens the official GitHub Release APK URL via Android's trusted browser / system downloader.
+     * Avoids REQUEST_INSTALL_PACKAGES so Google Play Protect never flags the game as an APK dropper.
      */
-    suspend fun downloadUpdateApk(
-        context: Context,
-        info: StableUpdateInfo,
-        onProgress: (Float) -> Unit
-    ): Result<File> = withContext(Dispatchers.IO) {
+    fun openOfficialReleaseDownload(context: Context, info: StableUpdateInfo) {
+        val targetUrl = info.apkDownloadUrl.ifBlank { info.htmlUrl }
         runCatching {
-            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            val outFile = File(updatesDir, "ArrowPuzzle-${info.versionName}.apk")
-            if (outFile.exists()) outFile.delete()
-
-            val conn = (URL(info.apkDownloadUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 30_000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "ArrowPuzzle-Android-Updater")
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            conn.connect()
-            if (conn.responseCode !in 200..299) {
-                error("Download failed with HTTP ${conn.responseCode}")
-            }
-
-            val total = conn.contentLengthLong.takeIf { it > 0 } ?: info.apkSizeBytes
-            conn.inputStream.use { input ->
-                FileOutputStream(outFile).use { output ->
-                    val buffer = ByteArray(16 * 1024)
-                    var downloaded = 0L
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read <= 0) break
-                        output.write(buffer, 0, read)
-                        downloaded += read
-                        if (total > 0) {
-                            onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f))
-                        }
-                    }
-                    output.flush()
-                }
-            }
-            onProgress(1f)
-            outFile
+            context.startActivity(intent)
         }
-    }
-
-    fun installDownloadedApk(context: Context, apkFile: File) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            val permIntent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}")
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(permIntent)
-            return
-        }
-
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            apkFile
-        )
-        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(installIntent)
     }
 
     fun defaultOfflineDeveloperApps(): List<DeveloperAppItem> = listOf(

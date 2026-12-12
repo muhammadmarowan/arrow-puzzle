@@ -216,28 +216,21 @@ object PuzzleSolver {
         val avgLength = if (arrowCount > 0) occupiedCells.toFloat() / arrowCount.toFloat() else 0f
         val depth = solveResult.dependencyDepth
 
-        // Weighted 0..100 score combining arrow count, dependency layers, bends, and shape complexity
-        val shapeBonus = when (mask.shape) {
-            BoardShape.SQUARE, BoardShape.RECTANGLE_WIDE, BoardShape.RECTANGLE_TALL -> 0f
-            BoardShape.DIAMOND, BoardShape.PLUS, BoardShape.L_SHAPE, BoardShape.T_SHAPE, BoardShape.OCTAGON -> 6f
-            BoardShape.U_SHAPE, BoardShape.H_SHAPE, BoardShape.CHEVRON, BoardShape.STAIRCASE, BoardShape.CROSS_X -> 11f
-            BoardShape.HOLLOW_RING, BoardShape.SPIRAL, BoardShape.HEART, BoardShape.IRREGULAR_POLYGON -> 16f
-        }
-
+        // Honest, calibrated difficulty scoring driven by real solving workload
+        // (arrow count, active board cells, dependency depth, and multi-bend paths)
         val rawScore = (
-            arrowCount * 2.1f +
-                depth * 6.5f +
-                bendRatio * 18f +
-                coverage * 8f +
-                shapeBonus
+            arrowCount * 1.15f +
+                activeCells * 0.11f +
+                depth * 1.35f +
+                bendRatio * 5.0f
             ).roundToInt().coerceIn(5, 100)
 
         val tier = when {
+            arrowCount <= 12 && rawScore < 31 -> DifficultyTier.EASY
             rawScore < 28 -> DifficultyTier.EASY
-            rawScore < 48 -> DifficultyTier.MEDIUM
-            rawScore < 68 -> DifficultyTier.HARD
-            rawScore < 84 -> DifficultyTier.EXPERT
-            else -> DifficultyTier.MASTER
+            rawScore < 53 -> DifficultyTier.MEDIUM
+            rawScore < 78 -> DifficultyTier.HARD
+            else -> DifficultyTier.EXPERT
         }
 
         return DifficultyMetrics(

@@ -22,6 +22,10 @@ object BoardShapeGenerator {
         BoardShape.OCTAGON,
         BoardShape.CHEVRON,
         BoardShape.STAR,
+        BoardShape.MOON,
+        BoardShape.APPLE,
+        BoardShape.MUSHROOM,
+        BoardShape.BELL,
         BoardShape.L_SHAPE,
         BoardShape.T_SHAPE,
         BoardShape.RECTANGLE_WIDE,
@@ -36,6 +40,14 @@ object BoardShapeGenerator {
         BoardShape.STAR,
         BoardShape.CROWN,
         BoardShape.TREE,
+        BoardShape.APPLE,
+        BoardShape.MUSHROOM,
+        BoardShape.BELL,
+        BoardShape.MOON,
+        BoardShape.ROCKET,
+        BoardShape.UMBRELLA,
+        BoardShape.SAILBOAT,
+        BoardShape.KEY_SHAPE,
         BoardShape.HOLLOW_RING,
         BoardShape.SPIRAL,
         BoardShape.CROSS_X,
@@ -55,6 +67,17 @@ object BoardShapeGenerator {
         BoardShape.CAT,
         BoardShape.BIRD,
         BoardShape.TURTLE,
+        BoardShape.OWL,
+        BoardShape.RABBIT,
+        BoardShape.SWAN,
+        BoardShape.DOLPHIN,
+        BoardShape.PENGUIN,
+        BoardShape.SNAIL,
+        BoardShape.ROCKET,
+        BoardShape.UMBRELLA,
+        BoardShape.SAILBOAT,
+        BoardShape.CASTLE,
+        BoardShape.KEY_SHAPE,
         BoardShape.CIRCLE,
         BoardShape.STAR,
         BoardShape.CROWN,
@@ -67,12 +90,24 @@ object BoardShapeGenerator {
 
     private val EXPERT_SHAPES = listOf(
         BoardShape.DOG,
+        BoardShape.ELEPHANT,
         BoardShape.BUTTERFLY,
         BoardShape.ANCHOR,
         BoardShape.TROPHY,
         BoardShape.FISH,
         BoardShape.FLOWER,
         BoardShape.TURTLE,
+        BoardShape.OWL,
+        BoardShape.RABBIT,
+        BoardShape.SWAN,
+        BoardShape.DOLPHIN,
+        BoardShape.CRAB,
+        BoardShape.PENGUIN,
+        BoardShape.SNAIL,
+        BoardShape.CASTLE,
+        BoardShape.SAILBOAT,
+        BoardShape.ROCKET,
+        BoardShape.UMBRELLA,
         BoardShape.CAT,
         BoardShape.BIRD,
         BoardShape.CIRCLE,
@@ -153,6 +188,23 @@ object BoardShapeGenerator {
             BoardShape.STAR -> templateCells(STAR_TEMPLATE, s.coerceIn(7, 15))
             BoardShape.CROWN -> templateCells(CROWN_TEMPLATE, s.coerceIn(8, 15))
             BoardShape.TREE -> templateCells(TREE_TEMPLATE, s.coerceIn(9, 16))
+            BoardShape.OWL -> templateCells(OWL_TEMPLATE, s.coerceIn(11, 16))
+            BoardShape.RABBIT -> maybeMirrorHorizontally(templateCells(RABBIT_TEMPLATE, s.coerceIn(11, 17)), rng)
+            BoardShape.ELEPHANT -> maybeMirrorHorizontally(templateCells(ELEPHANT_TEMPLATE, s.coerceIn(13, 18)), rng)
+            BoardShape.SWAN -> maybeMirrorHorizontally(templateCells(SWAN_TEMPLATE, s.coerceIn(12, 17)), rng)
+            BoardShape.DOLPHIN -> maybeMirrorHorizontally(templateCells(DOLPHIN_TEMPLATE, s.coerceIn(12, 17)), rng)
+            BoardShape.CRAB -> templateCells(CRAB_TEMPLATE, s.coerceIn(12, 17))
+            BoardShape.PENGUIN -> maybeMirrorHorizontally(templateCells(PENGUIN_TEMPLATE, s.coerceIn(11, 16)), rng)
+            BoardShape.SNAIL -> maybeMirrorHorizontally(templateCells(SNAIL_TEMPLATE, s.coerceIn(11, 16)), rng)
+            BoardShape.ROCKET -> templateCells(ROCKET_TEMPLATE, s.coerceIn(10, 17))
+            BoardShape.UMBRELLA -> maybeMirrorHorizontally(templateCells(UMBRELLA_TEMPLATE, s.coerceIn(10, 16)), rng)
+            BoardShape.BELL -> templateCells(BELL_TEMPLATE, s.coerceIn(7, 15))
+            BoardShape.MOON -> maybeMirrorHorizontally(templateCells(MOON_TEMPLATE, s.coerceIn(7, 15)), rng)
+            BoardShape.APPLE -> templateCells(APPLE_TEMPLATE, s.coerceIn(7, 15))
+            BoardShape.MUSHROOM -> templateCells(MUSHROOM_TEMPLATE, s.coerceIn(7, 15))
+            BoardShape.SAILBOAT -> maybeMirrorHorizontally(templateCells(SAILBOAT_TEMPLATE, s.coerceIn(10, 16)), rng)
+            BoardShape.CASTLE -> templateCells(CASTLE_TEMPLATE, s.coerceIn(11, 17))
+            BoardShape.KEY_SHAPE -> maybeMirrorHorizontally(templateCells(KEY_TEMPLATE, s.coerceIn(10, 16)), rng)
         }
         val pruned = pruneDegreeOneCells(keepLargestComponent(rawCells))
         val cleaned = keepLargestComponent(pruned)
@@ -359,6 +411,269 @@ object BoardShapeGenerator {
         ".....#####.....",
         ".....#####.....",
         ".....#####....."
+    )
+
+    private val OWL_TEMPLATE = listOf(
+        ".##.........##.",
+        "####.......####",
+        "###############",
+        "###############",
+        "###############",
+        ".#############.",
+        "..###########..",
+        ".#############.",
+        "###############",
+        "###############",
+        "###############",
+        ".#############.",
+        "..###########..",
+        "...###...###...",
+        "...###...###..."
+    )
+
+    private val RABBIT_TEMPLATE = listOf(
+        "..###...###....",
+        "..###...###....",
+        "..###...###....",
+        "..####.####....",
+        "..#########....",
+        ".###########...",
+        ".###########...",
+        "..#########....",
+        ".###########...",
+        "#############.#",
+        "###############",
+        "###############",
+        ".#############.",
+        "..###########..",
+        "..####...####.."
+    )
+
+    private val ELEPHANT_TEMPLATE = listOf(
+        "...#########....",
+        "..###########...",
+        ".##############.",
+        "################",
+        "################",
+        "###############.",
+        "###############.",
+        "############.##.",
+        "###########..##.",
+        "###########..##.",
+        "####...####..###",
+        "####...####...##",
+        "####...####.....",
+        "####...####....."
+    )
+
+    private val SWAN_TEMPLATE = listOf(
+        "..........####..",
+        ".........######.",
+        ".........###.##.",
+        ".........###....",
+        ".........###....",
+        "..#####..###....",
+        ".########.###...",
+        "#############...",
+        "##############..",
+        "##############..",
+        ".#############..",
+        "..###########...",
+        "...#########...."
+    )
+
+    private val DOLPHIN_TEMPLATE = listOf(
+        "......###.......",
+        ".....#####......",
+        "...#########....",
+        "..###########...",
+        ".##############.",
+        "################",
+        ".##############.",
+        "..#########.....",
+        ".#######........",
+        ".#####..........",
+        "######..........",
+        "###.###.........",
+        "##...##........."
+    )
+
+    private val CRAB_TEMPLATE = listOf(
+        ".###.......###.",
+        "####.......####",
+        "###.........###",
+        ".###.#####.###.",
+        "..###########..",
+        ".#############.",
+        "###############",
+        "###############",
+        ".#############.",
+        "###.#######.###",
+        "##...#####...##",
+        "##...........##"
+    )
+
+    private val PENGUIN_TEMPLATE = listOf(
+        ".....#####.....",
+        "....#######....",
+        "....########...",
+        "....#######....",
+        "...#########...",
+        "..###########..",
+        ".#############.",
+        "###############",
+        "###############",
+        ".#############.",
+        "..###########..",
+        "..###########..",
+        "...#########...",
+        "..####...####..",
+        "..####...####.."
+    )
+
+    private val SNAIL_TEMPLATE = listOf(
+        "............##..",
+        "....######..##..",
+        "..#########.##..",
+        ".##########.###.",
+        ".##########.###.",
+        "###########.###.",
+        "###############.",
+        ".##############.",
+        "..#############.",
+        ".###############",
+        "################"
+    )
+
+    private val ROCKET_TEMPLATE = listOf(
+        "......###......",
+        ".....#####.....",
+        "....#######....",
+        "...#########...",
+        "...#########...",
+        "...###...###...",
+        "...#########...",
+        "..###########..",
+        ".#############.",
+        "###############",
+        "###.#######.###",
+        "##...#####...##",
+        ".....#####.....",
+        "......###......"
+    )
+
+    private val UMBRELLA_TEMPLATE = listOf(
+        ".....#####.....",
+        "...#########...",
+        "..###########..",
+        ".#############.",
+        "###############",
+        "###############",
+        "##..#######..##",
+        "......###......",
+        "......###......",
+        "......###......",
+        "......###..##..",
+        "......#######..",
+        ".......#####..."
+    )
+
+    private val BELL_TEMPLATE = listOf(
+        ".....###.....",
+        "....#####....",
+        "...#######...",
+        "..#########..",
+        "..#########..",
+        ".###########.",
+        ".###########.",
+        "#############",
+        "#############",
+        "....#####....",
+        ".....###....."
+    )
+
+    private val MOON_TEMPLATE = listOf(
+        "....#######..",
+        "..##########.",
+        ".#########...",
+        "########.....",
+        "#######......",
+        "######.......",
+        "######.......",
+        "#######......",
+        "########.....",
+        ".#########...",
+        "..##########.",
+        "....#######.."
+    )
+
+    private val APPLE_TEMPLATE = listOf(
+        "......####...",
+        ".....#####...",
+        "..####.####..",
+        ".###########.",
+        "#############",
+        "#############",
+        "#############",
+        "#############",
+        ".###########.",
+        "..#########..",
+        "...###.###..."
+    )
+
+    private val MUSHROOM_TEMPLATE = listOf(
+        "....#######....",
+        "..###########..",
+        ".#############.",
+        "###############",
+        "###############",
+        "###############",
+        "....#######....",
+        "....#######....",
+        "....#######....",
+        "....#######....",
+        "...#########..."
+    )
+
+    private val SAILBOAT_TEMPLATE = listOf(
+        ".......##......",
+        "......####.....",
+        ".....######....",
+        "....########...",
+        "...##########..",
+        "..############.",
+        ".#############.",
+        "......###......",
+        "###############",
+        ".#############.",
+        "..###########..",
+        "...#########..."
+    )
+
+    private val CASTLE_TEMPLATE = listOf(
+        "###...###...###",
+        "###...###...###",
+        "####.#####.####",
+        "###############",
+        "###############",
+        ".#############.",
+        ".#############.",
+        ".#####...#####.",
+        ".#####...#####.",
+        "######...######",
+        "###############",
+        "###############"
+    )
+
+    private val KEY_TEMPLATE = listOf(
+        "..######.......",
+        ".########......",
+        "###....###.....",
+        "###....########",
+        "###....########",
+        "###....###.##.#",
+        ".########..##.#",
+        "..######...##.."
     )
 
     private fun templateCells(lines: List<String>, targetMaxDim: Int): Set<GridCell> {

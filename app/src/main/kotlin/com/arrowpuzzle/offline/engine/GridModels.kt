@@ -99,7 +99,24 @@ enum class BoardShape(val displayName: String) {
     TROPHY("Trophy"),
     CROWN("Crown"),
     TREE("Tree"),
-    LABYRINTH("Labyrinth")
+    LABYRINTH("Labyrinth"),
+    OWL("Owl"),
+    RABBIT("Rabbit"),
+    ELEPHANT("Elephant"),
+    SWAN("Swan"),
+    DOLPHIN("Dolphin"),
+    CRAB("Crab"),
+    PENGUIN("Penguin"),
+    SNAIL("Snail"),
+    ROCKET("Rocket"),
+    UMBRELLA("Umbrella"),
+    BELL("Bell"),
+    MOON("Crescent"),
+    APPLE("Apple"),
+    MUSHROOM("Mushroom"),
+    SAILBOAT("Sailboat"),
+    CASTLE("Castle"),
+    KEY_SHAPE("Key")
 }
 
 @Serializable

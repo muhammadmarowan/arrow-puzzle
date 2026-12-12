@@ -96,18 +96,27 @@ import kotlin.math.sin
 private data class PraiseCelebrationVariant(
     val title: String,
     val accentColor: Color,
-    val emojiStyle: Int
+    val emojiStyle: Int,
+    val particleStyle: Int
 )
 
 private val PRAISE_VARIANTS = listOf(
-    PraiseCelebrationVariant("Perfect!", Color(0xFF1D88FF), 0),      // Star-Eyes Face
-    PraiseCelebrationVariant("Brilliant!", Color(0xFF8B5CF6), 1),    // Cool Sunglasses Face
-    PraiseCelebrationVariant("Awesome!", Color(0xFF10B981), 2),      // Winking Joy Face
-    PraiseCelebrationVariant("Genius!", Color(0xFFF59E0B), 3),       // Royal Crown Face
-    PraiseCelebrationVariant("Superb!", Color(0xFFEC4899), 4),       // Heart-Eyes Face
-    PraiseCelebrationVariant("Fantastic!", Color(0xFF06B6D4), 5),    // Party Hat Confetti Face
-    PraiseCelebrationVariant("Spotless!", Color(0xFF2563EB), 6),     // Sparkle Bliss Face
-    PraiseCelebrationVariant("Masterpiece!", Color(0xFFD97706), 7)   // Golden Trophy Medallion
+    PraiseCelebrationVariant("Perfect!", Color(0xFF1D88FF), 0, 1),        // Star-Eyes Face + Star Fireworks
+    PraiseCelebrationVariant("Brilliant!", Color(0xFF8B5CF6), 1, 0),      // Cool Sunglasses Face + Confetti
+    PraiseCelebrationVariant("Awesome!", Color(0xFF10B981), 2, 0),        // Winking Joy Face + Confetti
+    PraiseCelebrationVariant("Genius!", Color(0xFFF59E0B), 3, 3),         // Royal Crown Face + Golden Halo
+    PraiseCelebrationVariant("Superb!", Color(0xFFEC4899), 4, 2),         // Heart-Eyes Face + Floating Hearts
+    PraiseCelebrationVariant("Fantastic!", Color(0xFF06B6D4), 5, 0),      // Party Hat Face + Confetti
+    PraiseCelebrationVariant("Spotless!", Color(0xFF2563EB), 6, 1),       // Sparkle Bliss Face + Star Fireworks
+    PraiseCelebrationVariant("Masterpiece!", Color(0xFFD97706), 7, 3),    // Golden Trophy Medallion + Halo
+    PraiseCelebrationVariant("Incredible!", Color(0xFF7C3AED), 8, 1),     // Cosmic Orbit Face + Star Fireworks
+    PraiseCelebrationVariant("Unstoppable!", Color(0xFFEF4444), 9, 0),    // Blazing Rocket Emblem + Confetti
+    PraiseCelebrationVariant("Legendary!", Color(0xFF0EA5E9), 10, 3),     // Cut Blue Diamond Gem + Halo
+    PraiseCelebrationVariant("Magnificent!", Color(0xFFEAB308), 11, 3),   // Gold #1 Medal Ribbon + Halo
+    PraiseCelebrationVariant("Sharp Mind!", Color(0xFFF97316), 12, 1),    // Electric Thunder Shield + Stars
+    PraiseCelebrationVariant("Flawless!", Color(0xFF14B8A6), 13, 2),      // Angel Halo Bliss Face + Hearts
+    PraiseCelebrationVariant("Spectacular!", Color(0xFF6366F1), 14, 0),   // Dapper Monocle Scholar + Confetti
+    PraiseCelebrationVariant("Phenomenal!", Color(0xFFF59E0B), 15, 1)     // Radiant Sunburst Face + Stars
 )
 
 /**
@@ -153,13 +162,13 @@ fun GameplayScreen(
 
     val praiseVariant = remember(session.level.seed, session.mistakes) {
         val baseSeed = if (session.level.levelNumber > 0) {
-            (session.level.levelNumber - 1) * 3
+            (session.level.levelNumber - 1) * 5 // gcd(5, 16) == 1 -> cycles through all 16 distinct celebrations!
         } else {
             (session.level.seed.toInt() and 0x7FFFFFFF)
         }
         var idx = (baseSeed + session.mistakes) % PRAISE_VARIANTS.size
-        // Avoid "Perfect!" / "Spotless!" if player lost a heart on this level
-        if (session.mistakes > 0 && (idx == 0 || idx == 6)) {
+        // Avoid "Perfect!" / "Spotless!" / "Flawless!" if player lost a heart on this level
+        if (session.mistakes > 0 && (idx == 0 || idx == 6 || idx == 13)) {
             idx = (idx + 1) % PRAISE_VARIANTS.size
         }
         PRAISE_VARIANTS[idx]
@@ -623,23 +632,85 @@ private fun AnimatedCelebrationOverlay(variant: PraiseCelebrationVariant) {
                 Color(0xFF8B5CF6),
                 Color(0xFFF97316)
             )
-            for (i in 0 until 14) {
-                val angle = Math.toRadians((i * (360.0 / 14.0)) + 15.0)
-                val dist = size.minDimension * (0.20f + p * 0.32f)
-                val px = cx + (dist * cos(angle)).toFloat()
-                val py = cy + (dist * sin(angle)).toFloat()
-                val alpha = (1f - p * 0.82f).coerceIn(0f, 1f)
-                val dotCol = confettiPalette[i % confettiPalette.size].copy(alpha = alpha)
-                if (i % 2 == 0) {
-                    drawCircle(color = dotCol, radius = (5.5f - p * 2.2f).coerceAtLeast(2f), center = Offset(px, py))
-                } else {
-                    rotate(degrees = i * 25f + p * 140f, pivot = Offset(px, py)) {
-                        drawRoundRect(
-                            color = dotCol,
-                            topLeft = Offset(px - 5f, py - 2.5f),
-                            size = Size(10f, 5f),
-                            cornerRadius = CornerRadius(2.5f, 2.5f)
+            when (variant.particleStyle) {
+                1 -> {
+                    // Twinkling 5-Point Star Fireworks Ring
+                    for (i in 0 until 12) {
+                        val angle = Math.toRadians((i * 30.0) + p * 25.0)
+                        val dist = size.minDimension * (0.20f + p * 0.33f)
+                        val px = cx + (dist * cos(angle)).toFloat()
+                        val py = cy + (dist * sin(angle)).toFloat()
+                        val alpha = (1f - p * 0.80f).coerceIn(0f, 1f)
+                        drawMiniStar(
+                            center = Offset(px, py),
+                            outerR = (8.5f - p * 3.2f).coerceAtLeast(3f),
+                            color = confettiPalette[i % confettiPalette.size].copy(alpha = alpha),
+                            rotationDeg = i * 30f + p * 200f
                         )
+                    }
+                }
+                2 -> {
+                    // Rising Floating Hearts & Sparkle Orbs
+                    for (i in 0 until 12) {
+                        val angle = Math.toRadians((i * 30.0) + 12.0)
+                        val dist = size.minDimension * (0.19f + p * 0.32f)
+                        val px = cx + (dist * cos(angle)).toFloat()
+                        val py = cy + (dist * sin(angle)).toFloat() - p * 14f
+                        val alpha = (1f - p * 0.80f).coerceIn(0f, 1f)
+                        val col = confettiPalette[(i + 3) % confettiPalette.size].copy(alpha = alpha)
+                        if (i % 2 == 0) {
+                            drawMiniHeart(Offset(px, py), (7.5f - p * 2.5f).coerceAtLeast(3f), col)
+                        } else {
+                            drawCircle(col, radius = (4.8f - p * 1.8f).coerceAtLeast(2f), center = Offset(px, py))
+                        }
+                    }
+                }
+                3 -> {
+                    // Expanding Golden Shockwave Ring + Orbiting Diamonds
+                    val ringAlpha = (1f - p).coerceIn(0f, 1f) * 0.55f
+                    drawCircle(
+                        color = variant.accentColor.copy(alpha = ringAlpha),
+                        radius = size.minDimension * (0.18f + p * 0.34f),
+                        center = Offset(cx, cy),
+                        style = Stroke(width = (4.5f * (1f - p * 0.6f)).coerceAtLeast(1.5f))
+                    )
+                    for (i in 0 until 10) {
+                        val angle = Math.toRadians((i * 36.0) - p * 30.0)
+                        val dist = size.minDimension * (0.21f + p * 0.31f)
+                        val px = cx + (dist * cos(angle)).toFloat()
+                        val py = cy + (dist * sin(angle)).toFloat()
+                        val alpha = (1f - p * 0.78f).coerceIn(0f, 1f)
+                        rotate(degrees = 45f + p * 90f, pivot = Offset(px, py)) {
+                            drawRoundRect(
+                                color = confettiPalette[i % confettiPalette.size].copy(alpha = alpha),
+                                topLeft = Offset(px - 4.5f, py - 4.5f),
+                                size = Size(9f, 9f),
+                                cornerRadius = CornerRadius(2f, 2f)
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    // Festive Confetti Ribbons & Orbs
+                    for (i in 0 until 14) {
+                        val angle = Math.toRadians((i * (360.0 / 14.0)) + 15.0)
+                        val dist = size.minDimension * (0.20f + p * 0.32f)
+                        val px = cx + (dist * cos(angle)).toFloat()
+                        val py = cy + (dist * sin(angle)).toFloat()
+                        val alpha = (1f - p * 0.82f).coerceIn(0f, 1f)
+                        val dotCol = confettiPalette[i % confettiPalette.size].copy(alpha = alpha)
+                        if (i % 2 == 0) {
+                            drawCircle(color = dotCol, radius = (5.5f - p * 2.2f).coerceAtLeast(2f), center = Offset(px, py))
+                        } else {
+                            rotate(degrees = i * 25f + p * 140f, pivot = Offset(px, py)) {
+                                drawRoundRect(
+                                    color = dotCol,
+                                    topLeft = Offset(px - 5f, py - 2.5f),
+                                    size = Size(10f, 5f),
+                                    cornerRadius = CornerRadius(2.5f, 2.5f)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -691,47 +762,159 @@ private fun DrawScope.drawAnimatedEmojiVariant(style: Int, phase: Float) {
     val c = Offset(size.width * 0.5f, size.height * 0.52f)
     val pulse = 1f + 0.12f * sin(phase * Math.PI * 2.0).toFloat()
 
-    if (style == 7) {
-        // Style 7: Animated Golden Trophy Medallion ("Masterpiece!")
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFF8E1), Color(0xFFFFD54F), Color(0xFFF59E0B)),
-                center = Offset(c.x - r * 0.25f, c.y - r * 0.28f),
-                radius = r * 1.35f
-            ),
-            radius = r,
-            center = c
-        )
-        // Cup bowl
-        val cupW = r * 0.88f
-        val cupH = r * 0.62f
-        drawRoundRect(
-            color = Color(0xFF78350F),
-            topLeft = Offset(c.x - cupW * 0.5f, c.y - r * 0.48f),
-            size = Size(cupW, cupH),
-            cornerRadius = CornerRadius(r * 0.22f, r * 0.22f)
-        )
-        // Stem & pedestal
-        drawRoundRect(
-            color = Color(0xFF78350F),
-            topLeft = Offset(c.x - r * 0.11f, c.y + r * 0.10f),
-            size = Size(r * 0.22f, r * 0.34f),
-            cornerRadius = CornerRadius(4f, 4f)
-        )
-        drawRoundRect(
-            color = Color(0xFF78350F),
-            topLeft = Offset(c.x - r * 0.36f, c.y + r * 0.38f),
-            size = Size(r * 0.72f, r * 0.16f),
-            cornerRadius = CornerRadius(6f, 6f)
-        )
-        // Spinning star on trophy chest
-        drawMiniStar(
-            center = Offset(c.x, c.y - r * 0.18f),
-            outerR = r * 0.22f * pulse,
-            color = Color(0xFFFFF59D),
-            rotationDeg = phase * 360f
-        )
-        return
+    // Special Emblem Medallions for Styles 7, 9, 10, 11, 12, 15
+    when (style) {
+        7 -> {
+            // Style 7: Animated Golden Trophy Medallion ("Masterpiece!")
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFF8E1), Color(0xFFFFD54F), Color(0xFFF59E0B)),
+                    center = Offset(c.x - r * 0.25f, c.y - r * 0.28f),
+                    radius = r * 1.35f
+                ),
+                radius = r,
+                center = c
+            )
+            val cupW = r * 0.88f
+            val cupH = r * 0.62f
+            drawRoundRect(Color(0xFF78350F), Offset(c.x - cupW * 0.5f, c.y - r * 0.48f), Size(cupW, cupH), CornerRadius(r * 0.22f, r * 0.22f))
+            drawRoundRect(Color(0xFF78350F), Offset(c.x - r * 0.11f, c.y + r * 0.10f), Size(r * 0.22f, r * 0.34f), CornerRadius(4f, 4f))
+            drawRoundRect(Color(0xFF78350F), Offset(c.x - r * 0.36f, c.y + r * 0.38f), Size(r * 0.72f, r * 0.16f), CornerRadius(6f, 6f))
+            drawMiniStar(Offset(c.x, c.y - r * 0.18f), r * 0.22f * pulse, Color(0xFFFFF59D), phase * 360f)
+            return
+        }
+        9 -> {
+            // Style 9: Blazing Rocket Launch Emblem ("Unstoppable!")
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF38BDF8), Color(0xFF2563EB), Color(0xFF1E3A8A)),
+                    center = Offset(c.x - r * 0.2f, c.y - r * 0.2f),
+                    radius = r * 1.3f
+                ),
+                radius = r,
+                center = c
+            )
+            // Flickering exhaust flame
+            val flameH = r * (0.36f + 0.18f * sin(phase * Math.PI * 4.0).toFloat())
+            val flame = Path().apply {
+                moveTo(c.x - r * 0.18f, c.y + r * 0.34f)
+                lineTo(c.x, c.y + r * 0.34f + flameH)
+                lineTo(c.x + r * 0.18f, c.y + r * 0.34f)
+                close()
+            }
+            drawPath(flame, Color(0xFFFFCA28))
+            // Rocket body & nose
+            val body = Path().apply {
+                moveTo(c.x, c.y - r * 0.62f)
+                quadraticTo(c.x + r * 0.34f, c.y - r * 0.15f, c.x + r * 0.24f, c.y + r * 0.34f)
+                lineTo(c.x - r * 0.24f, c.y + r * 0.34f)
+                quadraticTo(c.x - r * 0.34f, c.y - r * 0.15f, c.x, c.y - r * 0.62f)
+                close()
+            }
+            drawPath(body, Color.White)
+            drawCircle(Color(0xFFEF4444), radius = r * 0.13f, center = Offset(c.x, c.y - r * 0.08f))
+            return
+        }
+        10 -> {
+            // Style 10: Faceted Shining Blue Diamond Gem ("Legendary!")
+            rotate(degrees = sin(phase * Math.PI * 2.0).toFloat() * 10f, pivot = c) {
+                val gem = Path().apply {
+                    moveTo(c.x - r * 0.54f, c.y - r * 0.56f)
+                    lineTo(c.x + r * 0.54f, c.y - r * 0.56f)
+                    lineTo(c.x + r * 0.92f, c.y - r * 0.14f)
+                    lineTo(c.x, c.y + r * 0.88f)
+                    lineTo(c.x - r * 0.92f, c.y - r * 0.14f)
+                    close()
+                }
+                drawPath(
+                    gem,
+                    brush = Brush.linearGradient(
+                        listOf(Color(0xFFBAE6FD), Color(0xFF38BDF8), Color(0xFF0284C7)),
+                        start = Offset(c.x - r, c.y - r),
+                        end = Offset(c.x + r, c.y + r)
+                    )
+                )
+                drawLine(Color.White.copy(alpha = 0.7f), Offset(c.x - r * 0.90f, c.y - r * 0.14f), Offset(c.x + r * 0.90f, c.y - r * 0.14f), strokeWidth = 2.5f)
+            }
+            drawMiniStar(Offset(c.x + r * 0.52f, c.y - r * 0.42f), r * 0.24f * pulse, Color.White, phase * 180f)
+            return
+        }
+        11 -> {
+            // Style 11: Golden Medal Ribbon Crest ("Magnificent!")
+            val ribLeft = Path().apply {
+                moveTo(c.x - r * 0.34f, c.y + r * 0.35f)
+                lineTo(c.x - r * 0.56f, c.y + r * 1.02f)
+                lineTo(c.x - r * 0.16f, c.y + r * 0.88f)
+                close()
+            }
+            val ribRight = Path().apply {
+                moveTo(c.x + r * 0.34f, c.y + r * 0.35f)
+                lineTo(c.x + r * 0.56f, c.y + r * 1.02f)
+                lineTo(c.x + r * 0.16f, c.y + r * 0.88f)
+                close()
+            }
+            drawPath(ribLeft, Color(0xFFEF4444))
+            drawPath(ribRight, Color(0xFFDC2626))
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFF59D), Color(0xFFFFCA28), Color(0xFFD97706)),
+                    center = Offset(c.x - r * 0.2f, c.y - r * 0.25f),
+                    radius = r * 1.2f
+                ),
+                radius = r * 0.82f,
+                center = Offset(c.x, c.y - r * 0.06f)
+            )
+            drawMiniStar(Offset(c.x, c.y - r * 0.06f), r * 0.40f * pulse, Color(0xFF78350F), phase * 360f)
+            return
+        }
+        12 -> {
+            // Style 12: Glowing Electric Lightning Bolt Shield ("Sharp Mind!")
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF312E81), Color(0xFF1E1B4B)),
+                    center = c,
+                    radius = r * 1.1f
+                ),
+                radius = r,
+                center = c
+            )
+            val bolt = Path().apply {
+                moveTo(c.x + r * 0.14f, c.y - r * 0.72f)
+                lineTo(c.x - r * 0.42f, c.y + r * 0.06f)
+                lineTo(c.x + r * 0.02f, c.y + r * 0.06f)
+                lineTo(c.x - r * 0.16f, c.y + r * 0.74f)
+                lineTo(c.x + r * 0.44f, c.y - r * 0.08f)
+                lineTo(c.x + r * 0.02f, c.y - r * 0.08f)
+                close()
+            }
+            scaleIconPath(bolt, pulse, c) {
+                drawPath(bolt, Color(0xFFFFD54F))
+            }
+            return
+        }
+        15 -> {
+            // Style 15: Radiant Rotating Sunburst Smile ("Phenomenal!")
+            for (i in 0 until 12) {
+                val a = Math.toRadians(i * 30.0 + phase * 360.0)
+                val p1 = Offset(c.x + (r * 0.82f * cos(a)).toFloat(), c.y + (r * 0.82f * sin(a)).toFloat())
+                val p2 = Offset(c.x + (r * 1.08f * pulse * cos(a)).toFloat(), c.y + (r * 1.08f * pulse * sin(a)).toFloat())
+                drawLine(Color(0xFFF59E0B), p1, p2, strokeWidth = r * 0.13f, cap = StrokeCap.Round)
+            }
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFF59D), Color(0xFFFFB300)),
+                    center = Offset(c.x - r * 0.2f, c.y - r * 0.2f),
+                    radius = r
+                ),
+                radius = r * 0.76f,
+                center = c
+            )
+            val ink = Color(0xFF4E2A04)
+            drawOval(ink, Offset(c.x - r * 0.30f, c.y - r * 0.22f), Size(r * 0.13f, r * 0.22f))
+            drawOval(ink, Offset(c.x + r * 0.17f, c.y - r * 0.22f), Size(r * 0.13f, r * 0.22f))
+            drawHappyMouth(c, r * 0.78f, ink, openMouth = true)
+            return
+        }
     }
 
     // Golden 3D emoji sphere base for Styles 0..6
@@ -842,6 +1025,42 @@ private fun DrawScope.drawAnimatedEmojiVariant(style: Int, phase: Float) {
             drawArc(ink, 200f, 140f, false, Offset(c.x + r * 0.18f, c.y - r * 0.26f), Size(r * 0.34f, r * 0.24f), style = Stroke(r * 0.10f, cap = StrokeCap.Round))
             drawHappyMouth(c, r, ink, openMouth = true)
         }
+        8 -> {
+            // Style 8: Cosmic Orbit Starburst Face ("Incredible!")
+            val eyeW = r * 0.17f
+            val eyeH = r * 0.28f
+            drawOval(ink, Offset(c.x - r * 0.34f - eyeW * 0.5f, c.y - r * 0.28f), Size(eyeW, eyeH))
+            drawOval(ink, Offset(c.x + r * 0.34f - eyeW * 0.5f, c.y - r * 0.28f), Size(eyeW, eyeH))
+            drawHappyMouth(c, r, ink, openMouth = true)
+            val orbAngle = phase * Math.PI * 2.0
+            val ox = c.x + (r * 0.98f * cos(orbAngle)).toFloat()
+            val oy = c.y - r * 0.35f + (r * 0.32f * sin(orbAngle)).toFloat()
+            drawMiniStar(Offset(ox, oy), r * 0.24f, Color(0xFF8B5CF6), phase * 360f)
+        }
+        13 -> {
+            // Style 13: Angel Halo Serene Smile Face ("Flawless!")
+            val haloBob = sin(phase * Math.PI * 2.0).toFloat() * r * 0.08f
+            drawOval(
+                color = Color(0xFF38BDF8),
+                topLeft = Offset(c.x - r * 0.62f, c.y - r * 1.18f + haloBob),
+                size = Size(r * 1.24f, r * 0.30f),
+                style = Stroke(width = r * 0.12f)
+            )
+            drawArc(ink, 200f, 140f, false, Offset(c.x - r * 0.52f, c.y - r * 0.26f), Size(r * 0.34f, r * 0.24f), style = Stroke(r * 0.10f, cap = StrokeCap.Round))
+            drawArc(ink, 200f, 140f, false, Offset(c.x + r * 0.18f, c.y - r * 0.26f), Size(r * 0.34f, r * 0.24f), style = Stroke(r * 0.10f, cap = StrokeCap.Round))
+            drawHappyMouth(c, r, ink, openMouth = false)
+        }
+        14 -> {
+            // Style 14: Dapper Monocle Scholar Face ("Spectacular!")
+            val eyeW = r * 0.17f
+            val eyeH = r * 0.28f
+            drawOval(ink, Offset(c.x - r * 0.34f - eyeW * 0.5f, c.y - r * 0.28f), Size(eyeW, eyeH))
+            drawOval(ink, Offset(c.x + r * 0.34f - eyeW * 0.5f, c.y - r * 0.28f), Size(eyeW, eyeH))
+            // Golden monocle over right eye
+            drawCircle(Color(0xFFD97706), radius = r * 0.28f * pulse, center = Offset(c.x + r * 0.34f, c.y - r * 0.15f), style = Stroke(width = r * 0.09f))
+            drawLine(Color(0xFFD97706), Offset(c.x + r * 0.60f, c.y - r * 0.05f), Offset(c.x + r * 0.62f, c.y + r * 0.45f), strokeWidth = 2.5f)
+            drawHappyMouth(c, r, ink, openMouth = false)
+        }
         else -> {
             // Style 6: Sparkle Bliss Face ("Spotless!")
             drawArc(ink, 200f, 140f, false, Offset(c.x - r * 0.52f, c.y - r * 0.26f), Size(r * 0.34f, r * 0.24f), style = Stroke(r * 0.10f, cap = StrokeCap.Round))
@@ -851,6 +1070,17 @@ private fun DrawScope.drawAnimatedEmojiVariant(style: Int, phase: Float) {
             drawMiniStar(Offset(c.x - r * 0.82f, c.y - r * 0.48f), r * 0.18f * pulse, Color(0xFFF59E0B), -phase * 180f)
         }
     }
+}
+
+private inline fun DrawScope.scaleIconPath(
+    @Suppress("UNUSED_PARAMETER") path: Path,
+    scaleFactor: Float,
+    pivot: Offset,
+    block: DrawScope.() -> Unit
+) {
+    drawContext.transform.scale(scaleFactor, scaleFactor, pivot)
+    block()
+    drawContext.transform.scale(1f / scaleFactor, 1f / scaleFactor, pivot)
 }
 
 private fun DrawScope.drawHappyMouth(c: Offset, r: Float, ink: Color, openMouth: Boolean) {

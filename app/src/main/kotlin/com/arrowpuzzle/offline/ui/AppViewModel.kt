@@ -290,9 +290,12 @@ class AppViewModel(
         val result = GameStateMachine.tapArrow(currentSession, arrowId)
         if (result.outcome == TapOutcome.IGNORED) return
 
+        val updated = result.state
         when (result.outcome) {
             TapOutcome.CLEARED -> {
-                soundEngine?.playArrowClear(clearCombo)
+                if (updated.status != GameStatus.COMPLETED) {
+                    soundEngine?.playArrowClear(clearCombo)
+                }
                 clearCombo++
             }
             TapOutcome.BLOCKED -> {
@@ -302,7 +305,6 @@ class AppViewModel(
             TapOutcome.IGNORED -> Unit
         }
 
-        val updated = result.state
         _uiState.update { it.copy(session = updated) }
 
         when (updated.status) {

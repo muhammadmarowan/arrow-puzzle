@@ -27,7 +27,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
 
-        soundEngine = SoundEngine(applicationContext)
+        soundEngine = SoundEngine(this).also {
+            it.attachHostView(window.decorView)
+        }
         val repository = OfflineGameRepository(
             settingsStore = SettingsStore(applicationContext),
             database = GameDatabase(applicationContext)
@@ -56,6 +58,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        soundEngine.detachHostView()
         super.onDestroy()
         if (isFinishing) {
             soundEngine.release()

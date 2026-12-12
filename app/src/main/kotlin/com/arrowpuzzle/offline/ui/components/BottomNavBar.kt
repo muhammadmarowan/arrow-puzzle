@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -151,15 +152,17 @@ fun BottomTabNavigationBar(
 }
 
 /**
- * Architectural Labyrinth-Arrow Backdrop for Main & Splash screens:
- * - In Dark Mode: rich midnight obsidian-sapphire gradient with soft radial aurora glow
- *   and refined puzzle-track line-art watermarks.
- * - In Light Mode: crisp alabaster-sky wash with subtle precision labyrinth arrow tracks.
+ * Classic minimalist embossed diagonal arrows backdrop matching the original reference game design,
+ * refined for both Light Mode and Dark Mode.
  */
 @Composable
 fun EmbossedArrowsBackground(modifier: Modifier = Modifier) {
     val colors = LocalArrowColors.current
-    Canvas(modifier = modifier.fillMaxSize()) {
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         val w = size.width
         val h = size.height
 
@@ -167,153 +170,84 @@ fun EmbossedArrowsBackground(modifier: Modifier = Modifier) {
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF060B15),
-                        Color(0xFF0A1324),
-                        Color(0xFF070D19)
+                        Color(0xFF080D18),
+                        Color(0xFF0A1120),
+                        Color(0xFF080D18)
                     )
                 )
             )
-            // Soft sapphire aurora glow behind center hero
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF1D4ED8).copy(alpha = 0.16f),
-                        Color(0xFF0EA5E9).copy(alpha = 0.05f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.5f, h * 0.44f),
-                    radius = w * 0.78f
-                ),
-                radius = w * 0.78f,
-                center = Offset(w * 0.5f, h * 0.44f)
-            )
-        } else {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFF9FBFF),
-                        Color(0xFFF1F6FF),
-                        Color(0xFFF7FAFF)
-                    )
-                )
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF3B82F6).copy(alpha = 0.07f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.5f, h * 0.45f),
-                    radius = w * 0.75f
-                ),
-                radius = w * 0.75f,
-                center = Offset(w * 0.5f, h * 0.45f)
-            )
         }
 
-        val trackColor = if (colors.isDark) {
-            Color(0xFF389BFF).copy(alpha = 0.11f)
+        val fillCol = if (colors.isDark) {
+            Color(0xFF0E182B)
         } else {
-            Color(0xFF1E40AF).copy(alpha = 0.065f)
+            Color(0xFFF4F7FC)
         }
-        val accentTrackColor = if (colors.isDark) {
-            Color(0xFF60A5FA).copy(alpha = 0.16f)
+        val edgeCol = if (colors.isDark) {
+            Color(0xFF162540).copy(alpha = 0.75f)
         } else {
-            Color(0xFF2582FF).copy(alpha = 0.095f)
-        }
-        val dotColor = if (colors.isDark) {
-            Color(0xFF334E7B).copy(alpha = 0.24f)
-        } else {
-            Color(0xFF94A3B8).copy(alpha = 0.18f)
+            Color(0xFFE9F0FA)
         }
 
-        // Subtle decorative grid constellation dots
-        val step = w / 9f
-        for (r in 1..13) {
-            for (c in 1..8) {
-                val y = r * step
-                if (y < h * 0.92f) {
-                    drawCircle(dotColor, radius = 2.1f, center = Offset(c * step, y))
-                }
-            }
-        }
-
-        // Architectural bent labyrinth-arrow tracks around perimeter
-        drawWatermarkTrackArrow(
-            points = listOf(
-                Offset(w * 0.08f, h * 0.28f),
-                Offset(w * 0.08f, h * 0.17f),
-                Offset(w * 0.30f, h * 0.17f)
-            ),
-            color = trackColor,
-            strokeW = w * 0.022f
+        drawSoftBigArrow(
+            center = Offset(w * 0.44f, h * 0.13f),
+            angleDeg = 32f,
+            scale = w * 0.62f,
+            fill = fillCol,
+            edge = edgeCol
         )
-        drawWatermarkTrackArrow(
-            points = listOf(
-                Offset(w * 0.92f, h * 0.22f),
-                Offset(w * 0.92f, h * 0.35f),
-                Offset(w * 0.72f, h * 0.35f)
-            ),
-            color = accentTrackColor,
-            strokeW = w * 0.022f
+        drawSoftBigArrow(
+            center = Offset(w * 0.36f, h * 0.31f),
+            angleDeg = 148f,
+            scale = w * 0.64f,
+            fill = fillCol,
+            edge = edgeCol
         )
-        drawWatermarkTrackArrow(
-            points = listOf(
-                Offset(w * 0.10f, h * 0.62f),
-                Offset(w * 0.28f, h * 0.62f),
-                Offset(w * 0.28f, h * 0.74f)
-            ),
-            color = accentTrackColor,
-            strokeW = w * 0.022f
+        drawSoftBigArrow(
+            center = Offset(w * 0.62f, h * 0.72f),
+            angleDeg = -148f,
+            scale = w * 0.66f,
+            fill = fillCol,
+            edge = edgeCol
         )
-        drawWatermarkTrackArrow(
-            points = listOf(
-                Offset(w * 0.90f, h * 0.78f),
-                Offset(w * 0.90f, h * 0.66f),
-                Offset(w * 0.66f, h * 0.66f)
-            ),
-            color = trackColor,
-            strokeW = w * 0.022f
+        drawSoftBigArrow(
+            center = Offset(w * 0.68f, h * 0.91f),
+            angleDeg = -148f,
+            scale = w * 0.62f,
+            fill = fillCol,
+            edge = edgeCol
         )
     }
 }
 
-private fun DrawScope.drawWatermarkTrackArrow(
-    points: List<Offset>,
-    color: Color,
-    strokeW: Float
+private fun DrawScope.drawSoftBigArrow(
+    center: Offset,
+    angleDeg: Float,
+    scale: Float,
+    fill: Color,
+    edge: Color
 ) {
-    if (points.size < 3) return
-    val p0 = points[0]
-    val p1 = points[1]
-    val p2 = points[2]
-    val path = Path().apply {
-        moveTo(p0.x, p0.y)
-        lineTo(p1.x, p1.y)
-        lineTo(p2.x, p2.y)
+    rotate(degrees = angleDeg, pivot = center) {
+        val shaftW = scale * 0.24f
+        val shaftL = scale * 0.55f
+        val headW = scale * 0.58f
+        val headL = scale * 0.46f
+
+        val p = Path().apply {
+            moveTo(center.x - shaftL, center.y - shaftW * 0.5f)
+            lineTo(center.x + shaftL * 0.1f, center.y - shaftW * 0.5f)
+            lineTo(center.x + shaftL * 0.1f, center.y - headW * 0.5f)
+            lineTo(center.x + shaftL * 0.1f + headL, center.y)
+            lineTo(center.x + shaftL * 0.1f, center.y + headW * 0.5f)
+            lineTo(center.x + shaftL * 0.1f, center.y + shaftW * 0.5f)
+            lineTo(center.x - shaftL, center.y + shaftW * 0.5f)
+            close()
+        }
+        drawPath(p, color = fill)
+        drawPath(
+            p,
+            color = edge,
+            style = Stroke(width = scale * 0.025f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
     }
-    drawPath(
-        path = path,
-        color = color,
-        style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
-    // Crisp chevron arrowhead at p2
-    val dx = p2.x - p1.x
-    val dy = p2.y - p1.y
-    val len = kotlin.math.hypot(dx, dy).coerceAtLeast(1f)
-    val ux = dx / len
-    val uy = dy / len
-    val px = -uy
-    val py = ux
-    val headSize = strokeW * 1.65f
-    val head = Path().apply {
-        moveTo(p2.x - ux * headSize + px * headSize * 0.85f, p2.y - uy * headSize + py * headSize * 0.85f)
-        lineTo(p2.x + ux * strokeW * 0.45f, p2.y + uy * strokeW * 0.45f)
-        lineTo(p2.x - ux * headSize - px * headSize * 0.85f, p2.y - uy * headSize - py * headSize * 0.85f)
-    }
-    drawPath(
-        path = head,
-        color = color,
-        style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
 }

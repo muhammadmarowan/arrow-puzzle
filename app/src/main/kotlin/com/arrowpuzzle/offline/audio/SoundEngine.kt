@@ -10,9 +10,12 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.HapticFeedbackConstants
+import android.view.View
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.lang.ref.WeakReference
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -33,6 +36,16 @@ class SoundEngine(private val context: Context) {
 
     @Volatile var soundEnabled: Boolean = true
     @Volatile var vibrationEnabled: Boolean = true
+
+    private var hostViewRef: WeakReference<View>? = null
+
+    fun attachHostView(view: View) {
+        hostViewRef = WeakReference(view)
+    }
+
+    fun detachHostView() {
+        hostViewRef = null
+    }
 
     private var soundPool: SoundPool? = null
     private var uiClickId = 0
@@ -84,7 +97,7 @@ class SoundEngine(private val context: Context) {
             val pitch = (0.96f + (comboStep % 8) * 0.045f).coerceIn(0.95f, 1.38f)
             soundPool?.play(arrowClearId, 0.80f, 0.80f, 1, 0, pitch)
         }
-        vibratePulse(durationMs = 38L, amplitude = 190)
+        vibratePulse(durationMs = 60L)
     }
 
     /** Tactile feedback when tapping a blocked arrow during puzzle solving. */
@@ -92,10 +105,7 @@ class SoundEngine(private val context: Context) {
         if (soundEnabled && errorId != 0) {
             soundPool?.play(errorId, 0.85f, 0.85f, 1, 0, 1.0f)
         }
-        vibrateWaveform(
-            timings = longArrayOf(0L, 45L, 38L, 58L),
-            amplitudes = intArrayOf(0, 225, 0, 255)
-        )
+        vibrateWaveform(timings = longArrayOf(0L, 75L, 50L, 95L))
     }
 
     fun playHint() {
@@ -109,25 +119,19 @@ class SoundEngine(private val context: Context) {
         if (soundEnabled && completeId != 0) {
             soundPool?.play(completeId, 0.94f, 0.94f, 2, 0, 1.0f)
         }
-        vibrateWaveform(
-            timings = longArrayOf(0L, 55L, 42L, 68L, 42L, 115L),
-            amplitudes = intArrayOf(0, 220, 0, 240, 0, 255)
-        )
+        vibrateWaveform(timings = longArrayOf(0L, 80L, 55L, 95L, 55L, 145L))
     }
 
     fun playGameOver() {
         if (soundEnabled && gameOverId != 0) {
             soundPool?.play(gameOverId, 0.85f, 0.85f, 2, 0, 1.0f)
         }
-        vibrateWaveform(
-            timings = longArrayOf(0L, 75L, 55L, 110L),
-            amplitudes = intArrayOf(0, 230, 0, 255)
-        )
+        vibrateWaveform(timings = longArrayOf(0L, 90L, 60L, 130L))
     }
 
     /** Quick confirmation pulse when user toggles Vibration ON in Settings. */
     fun playVibrationPreview() {
-        vibratePulse(durationMs = 55L, amplitude = 235)
+        vibratePulse(durationMs = 95L)
     }
 
     fun setMusicEnabled(enabled: Boolean) {
@@ -202,59 +206,81 @@ class SoundEngine(private val context: Context) {
         soundPool = null
     }
 
-    private fun vibratePulse(durationMs: Long, amplitude: Int) {
+    private fun vibratePulse(durationMs: Long) {
         if (!vibrationEnabled) return
         runCatching {
-            val vib = getVibrator() ?: return
-            if (!vib.hasVibrator()) return
-            val resolvedAmp = if (vib.hasAmplitudeControl()) {
-                amplitude.coerceIn(1, 255)
+            val vib = getVibrator()
+            if (vib != null && vib.hasVibrator()) {
+                val effect = VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE)
+                dispatchVibration(vib, effect)
             } else {
-                VibrationEffect.DEFAULT_AMPLITUDE
+                triggerViewHapticFallback()
             }
-            val effect = VibrationEffect.createOneShot(durationMs, resolvedAmp)
-            dispatchVibration(vib, effect)
+        }.onFailure {
+            triggerViewHapticFallback()
         }
     }
 
-    private fun vibrateWaveform(timings: LongArray, amplitudes: IntArray) {
+    private fun vibrateWaveform(timings: LongArray) {
         if (!vibrationEnabled) return
         runCatching {
-            val vib = getVibrator() ?: return
-            if (!vib.hasVibrator()) return
-            val effect = if (vib.hasAmplitudeControl() && timings.size == amplitudes.size) {
-                VibrationEffect.createWaveform(timings, amplitudes, -1)
+            val vib = getVibrator()
+            if (vib != null && vib.hasVibrator()) {
+                val effect = VibrationEffect.createWaveform(timings, -1)
+                dispatchVibration(vib, effect)
             } else {
-                VibrationEffect.createWaveform(timings, -1)
+                triggerViewHapticFallback()
             }
-            dispatchVibration(vib, effect)
+        }.onFailure {
+            triggerViewHapticFallback()
         }
     }
 
     @Suppress("DEPRECATION")
     private fun dispatchVibration(vib: Vibrator, effect: VibrationEffect) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val attrs = VibrationAttributes.Builder()
-                .setUsage(VibrationAttributes.USAGE_MEDIA)
-                .build()
-            vib.vibrate(effect, attrs)
-        } else {
-            val audioAttrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-            vib.vibrate(effect, audioAttrs)
+        val dispatched = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // USAGE_ALARM ensures in-game vibration works even when phone is on Silent,
+                // Media Haptics is disabled on Samsung/Xiaomi/Realme, or system Touch Haptics is off.
+                val attrs = VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_ALARM)
+                    .build()
+                vib.vibrate(effect, attrs)
+            } else {
+                val audioAttrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                vib.vibrate(effect, audioAttrs)
+            }
+        }
+        if (dispatched.isFailure) {
+            runCatching { vib.vibrate(effect) }
+        }
+    }
+
+    private fun triggerViewHapticFallback() {
+        val view = hostViewRef?.get() ?: return
+        view.post {
+            runCatching {
+                view.performHapticFeedback(
+                    HapticFeedbackConstants.LONG_PRESS,
+                    HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+                )
+            }
         }
     }
 
     @Suppress("DEPRECATION")
     private fun getVibrator(): Vibrator? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val primary = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val mgr = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
             mgr?.defaultVibrator
         } else {
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
+        if (primary != null && primary.hasVibrator()) return primary
+        return context.applicationContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 
     private fun loadWav(pool: SoundPool, file: File, generator: () -> ShortArray): Int {

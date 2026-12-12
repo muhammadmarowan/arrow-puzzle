@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +83,19 @@ fun DailyChallengeScreen(
     val today = remember { LocalDate.now() }
     var displayedMonth by remember { mutableStateOf(YearMonth.from(today)) }
     var selectedDate by remember { mutableStateOf(today) }
+
+    // If the currently selected day is completed, automatically highlight the latest unsolved day in this month (if any)
+    LaunchedEffect(dailyRecords, displayedMonth) {
+        if (dailyRecords[selectedDate.toEpochDay()]?.completed == true) {
+            val maxDay = if (displayedMonth == YearMonth.from(today)) today.dayOfMonth else displayedMonth.lengthOfMonth()
+            val nextUnsolved = (maxDay downTo 1)
+                .map { displayedMonth.atDay(it) }
+                .firstOrNull { dailyRecords[it.toEpochDay()]?.completed != true }
+            if (nextUnsolved != null) {
+                selectedDate = nextUnsolved
+            }
+        }
+    }
 
     val daysInMonth = displayedMonth.lengthOfMonth()
     // Sunday = 0 .. Saturday = 6 matching the video's S M T W T F S columns
@@ -319,7 +332,7 @@ fun DailyChallengeScreen(
 
                 Spacer(Modifier.height(6.dp))
 
-                // Big Blue Play Button
+                // Big Blue Play Button (Always shows "Play" + "Level N" — never "Replay"!)
                 val interactionSource = remember { MutableInteractionSource() }
                 val pressed by interactionSource.collectIsPressedAsState()
                 val btnScale by animateFloatAsState(
@@ -327,13 +340,13 @@ fun DailyChallengeScreen(
                     animationSpec = tween(100),
                     label = "dailyPlayScale"
                 )
-                val selectedSolved = dailyRecords[selectedDate.toEpochDay()]?.completed == true
+                val dailyLevelNumber = selectedDate.dayOfMonth
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
-                        .height(54.dp)
+                        .height(60.dp)
                         .scale(btnScale)
                         .shadow(
                             elevation = 10.dp,
@@ -342,7 +355,11 @@ fun DailyChallengeScreen(
                             spotColor = Color(0xFF2582FF).copy(alpha = 0.35f)
                         )
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xFF2B82F6))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF338FFF), Color(0xFF1B74F0))
+                            )
+                        )
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -350,17 +367,19 @@ fun DailyChallengeScreen(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        if (selectedSolved) {
-                            Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
                         Text(
-                            text = if (selectedSolved) "Replay" else strings.play,
+                            text = strings.play,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = Color.White
+                        )
+                        Text(
+                            text = "Level $dailyLevelNumber",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.85f)
                         )
                     }
                 }

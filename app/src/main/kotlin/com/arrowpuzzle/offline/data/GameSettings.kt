@@ -28,6 +28,7 @@ data class UserSettings(
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
     val musicEnabled: Boolean = false,
+    val autoLockDisabled: Boolean = false,
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val hintsAvailable: Int = 3,

@@ -71,7 +71,7 @@ fun StatisticsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         StitchTopBar(
-            title = strings.statistics,
+            title = "Achievements & Stats",
             onBack = onBack
         )
 

@@ -1,51 +1,70 @@
 package com.arrowpuzzle.offline.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.arrowpuzzle.offline.engine.GameSessionState
+import com.arrowpuzzle.offline.engine.GameStatus
 import com.arrowpuzzle.offline.ui.board.PuzzleBoardCanvas
-import com.arrowpuzzle.offline.ui.components.CircleIconButton
-import com.arrowpuzzle.offline.ui.components.TactileSecondaryButton
-import com.arrowpuzzle.offline.ui.components.formatDuration
 import com.arrowpuzzle.offline.ui.i18n.LocalAppStrings
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-/** Screen 3: Core Gameplay Screen matching Stitch layout with interactive custom board & controls. */
+/**
+ * Screen 3: Gameplay Screen matching the reference video (gp_002..gp_024):
+ * - Pure open full-bleed canvas (no boxed outer card!)
+ * - Top bar: blue < back chevron, bold "Level N" title, blue gear outline button
+ * - Second HUD row: soft pill [↗ remaining], 3 crimson hearts, soft pill [Normal/Hard/...]
+ * - Subtle airy bottom pills for Undo, Hint, and Restart
+ * - Inline 3D Smiley + "Perfect!" floating card celebration the instant remaining arrows hit 0!
+ */
 @Composable
 fun GameplayScreen(
     session: GameSessionState,
@@ -53,229 +72,324 @@ fun GameplayScreen(
     onBack: () -> Unit,
     onPause: () -> Unit,
     onArrowTapped: (Int) -> Unit,
-    onOpenHint: () -> Unit,
+    onQuickUseHint: () -> Unit,
     onUndo: () -> Unit,
     onRestart: () -> Unit
 ) {
     val colors = LocalArrowColors.current
     val strings = LocalAppStrings.current
-    val animatedProgress by animateFloatAsState(
-        targetValue = session.progressFraction.coerceIn(0f, 1f),
-        animationSpec = tween(260),
-        label = "gameplayProgress"
-    )
 
-    val titleText = if (session.level.isDailyChallenge) {
-        strings.dailyChallenge
+    val titleText = if (session.level.isDailyChallenge && session.level.dailyEpochDay != null) {
+        LocalDate.ofEpochDay(session.level.dailyEpochDay)
+            .format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault()))
     } else {
         "Level ${session.level.levelNumber}"
     }
 
-    Column(
+    val remainingCount = (session.totalArrows - session.clearedCount).coerceAtLeast(0)
+    val pillBg = if (colors.isDark) Color(0xFF172C46) else Color(0xFFF3F5F9)
+    val pillTextCol = if (colors.isDark) Color(0xFFD6E4F7) else Color(0xFF334155)
+    val isVictoryInline = session.status == GameStatus.COMPLETED || remainingCount == 0
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top Navigation Bar
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            CircleIconButton(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Back to Home",
-                onClick = onBack
-            )
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = titleText,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "${session.clearedCount} / ${session.totalArrows} Cleared • ${session.level.mask.shape.displayName}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.secondaryText
-                )
-            }
-
-            CircleIconButton(
-                icon = Icons.Rounded.Pause,
-                contentDescription = "Pause Game",
-                onClick = onPause
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // Progress Bar, Timer & Lives Indicator
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+            // Top HUD Header
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(
+                // Row 1: < | Level N | Gear
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(animatedProgress.coerceAtLeast(0.02f))
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(colors.brightAccent)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = session.level.metrics.tier.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Text(
-                        text = formatDuration(session.elapsedSeconds),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.secondaryText
-                    )
-                }
-            }
-
-            // 3 Hearts Lives Indicator
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                border = BorderStroke(1.dp, colors.outlineVariant)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    for (i in 1..GameSessionState.MAX_LIVES) {
-                        val alive = i <= session.livesRemaining
+                    IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = if (alive) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = null,
-                            tint = if (alive) colors.error else colors.secondaryText.copy(alpha = 0.45f),
-                            modifier = Modifier.size(18.dp)
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            contentDescription = "Back",
+                            tint = Color(0xFF2582FF),
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 19.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    IconButton(onClick = onPause) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = "Game Menu",
+                            tint = Color(0xFF2582FF),
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+
+                // Row 2: [↗ remaining] | ♥ ♥ ♥ | [Normal]
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // Remaining arrows pill
+                    Surface(
+                        shape = RoundedCornerShape(11.dp),
+                        color = pillBg
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NorthEast,
+                                contentDescription = "Remaining Arrows",
+                                tint = pillTextCol,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = remainingCount.toString(),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = pillTextCol
+                            )
+                        }
+                    }
+
+                    // 3 Crimson Hearts
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (i in 1..GameSessionState.MAX_LIVES) {
+                            val alive = i <= session.livesRemaining
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = null,
+                                tint = if (alive) Color(0xFFF03E57) else pillBg,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+                    }
+
+                    // Difficulty Tier Pill ("Easy", "Normal", "Hard", ...)
+                    Surface(
+                        shape = RoundedCornerShape(11.dp),
+                        color = pillBg
+                    ) {
+                        Text(
+                            text = session.level.metrics.tier.label,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = pillTextCol,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
                         )
                     }
                 }
             }
-        }
 
-        // Central Puzzle Board Container
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
+            // Open Full-Screen Puzzle Canvas + Inline "Perfect!" Celebration
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f, matchHeightConstraintsFirst = false),
-                shape = RoundedCornerShape(28.dp),
-                color = colors.boardFrameBg,
-                border = BorderStroke(2.dp, colors.outlineVariant),
-                shadowElevation = 6.dp
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
             ) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(12.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = colors.boardCanvasBg,
-                    border = BorderStroke(1.dp, colors.outlineVariant)
+                PuzzleBoardCanvas(
+                    level = session.level,
+                    clearedArrowIds = session.clearedArrowIds,
+                    hintedArrowId = session.hintedArrowId,
+                    lastBlockedArrowId = session.lastBlockedArrowId,
+                    blockedEventCounter = session.blockedEventCounter,
+                    onArrowTapped = onArrowTapped,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Exact video celebration: 3D beaming smiley + white "Perfect!" pill over the dot grid!
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isVictoryInline,
+                    enter = scaleIn(
+                        initialScale = 0.55f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ) + fadeIn()
                 ) {
-                    PuzzleBoardCanvas(
-                        level = session.level,
-                        clearedArrowIds = session.clearedArrowIds,
-                        hintedArrowId = session.hintedArrowId,
-                        lastBlockedArrowId = session.lastBlockedArrowId,
-                        blockedEventCounter = session.blockedEventCounter,
-                        onArrowTapped = onArrowTapped,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(8.dp)
+                    PerfectCelebrationBadge(
+                        label = if (session.mistakes == 0) "Perfect!" else "Awesome!"
                     )
                 }
             }
+
+            // Airy, Minimal Bottom Helper Bar (Undo, Hint, Restart)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MinimalActionPill(
+                    icon = Icons.AutoMirrored.Rounded.Undo,
+                    label = strings.undo,
+                    enabled = session.canUndo && !isVictoryInline,
+                    pillBg = pillBg,
+                    contentCol = pillTextCol,
+                    onClick = onUndo
+                )
+
+                MinimalActionPill(
+                    icon = Icons.Rounded.Lightbulb,
+                    label = "${strings.hint} ($hintsAvailable)",
+                    iconTint = Color(0xFFF59E0B),
+                    enabled = !isVictoryInline,
+                    pillBg = pillBg,
+                    contentCol = pillTextCol,
+                    onClick = onQuickUseHint
+                )
+
+                MinimalActionPill(
+                    icon = Icons.Rounded.Refresh,
+                    label = strings.restart,
+                    enabled = !isVictoryInline,
+                    pillBg = pillBg,
+                    contentCol = pillTextCol,
+                    onClick = onRestart
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MinimalActionPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    enabled: Boolean,
+    pillBg: Color,
+    contentCol: Color,
+    onClick: () -> Unit,
+    iconTint: Color = contentCol
+) {
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = RoundedCornerShape(999.dp),
+        color = if (enabled) pillBg else pillBg.copy(alpha = 0.45f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (enabled) iconTint else contentCol.copy(alpha = 0.35f),
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = if (enabled) contentCol else contentCol.copy(alpha = 0.35f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PerfectCelebrationBadge(label: String) {
+    val colors = LocalArrowColors.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy((-6).dp)
+    ) {
+        // 3D-shaded Golden Smiley Face matching gp_024.jpg
+        Surface(
+            modifier = Modifier.size(62.dp),
+            shape = CircleShape,
+            color = Color.White,
+            shadowElevation = 6.dp
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+                val r = size.minDimension * 0.5f
+                val c = Offset(size.width * 0.5f, size.height * 0.5f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFFFF176), Color(0xFFFFCA28), Color(0xFFF59E0B)),
+                        center = Offset(c.x - r * 0.25f, c.y - r * 0.3f),
+                        radius = r * 1.35f
+                    ),
+                    radius = r,
+                    center = c
+                )
+                // Warm rosy cheeks
+                drawCircle(Color(0xFFFF7043).copy(alpha = 0.32f), radius = r * 0.17f, center = Offset(c.x - r * 0.48f, c.y + r * 0.14f))
+                drawCircle(Color(0xFFFF7043).copy(alpha = 0.32f), radius = r * 0.17f, center = Offset(c.x + r * 0.48f, c.y + r * 0.14f))
+
+                // Eyes
+                val eyeW = r * 0.17f
+                val eyeH = r * 0.30f
+                drawOval(
+                    color = Color(0xFF4E2A04),
+                    topLeft = Offset(c.x - r * 0.34f - eyeW * 0.5f, c.y - r * 0.30f),
+                    size = Size(eyeW, eyeH)
+                )
+                drawOval(
+                    color = Color(0xFF4E2A04),
+                    topLeft = Offset(c.x + r * 0.34f - eyeW * 0.5f, c.y - r * 0.30f),
+                    size = Size(eyeW, eyeH)
+                )
+
+                // Happy smile arc
+                drawArc(
+                    color = Color(0xFF4E2A04),
+                    startAngle = 22f,
+                    sweepAngle = 136f,
+                    useCenter = false,
+                    topLeft = Offset(c.x - r * 0.40f, c.y - r * 0.12f),
+                    size = Size(r * 0.80f, r * 0.65f),
+                    style = Stroke(width = r * 0.11f, cap = StrokeCap.Round)
+                )
+            }
         }
 
-        // Bottom Thumb-Reach Controls: Hint, Undo, Restart
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        // Crisp floating white pill: "Perfect!"
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = colors.cardSurface,
+            shadowElevation = 8.dp
         ) {
-            TactileSecondaryButton(
-                onClick = onOpenHint,
-                modifier = Modifier.weight(1.15f),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Lightbulb,
-                    contentDescription = null,
-                    tint = colors.warning,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "${strings.hint} ($hintsAvailable)",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-
-            TactileSecondaryButton(
-                onClick = onUndo,
-                enabled = session.canUndo,
-                modifier = Modifier.weight(0.95f),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Undo,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = strings.undo,
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-
-            TactileSecondaryButton(
-                onClick = onRestart,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = strings.restart,
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp
+                ),
+                color = Color(0xFF2582FF),
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp)
+            )
         }
     }
 }

@@ -21,6 +21,7 @@ class SettingsStore(private val context: Context) {
         val SOUND = booleanPreferencesKey("sound_enabled")
         val VIBRATION = booleanPreferencesKey("vibration_enabled")
         val MUSIC = booleanPreferencesKey("music_enabled")
+        val AUTO_LOCK_DISABLED = booleanPreferencesKey("auto_lock_disabled")
         val THEME = stringPreferencesKey("theme_mode")
         val LANGUAGE = stringPreferencesKey("language_code")
         val HINTS = intPreferencesKey("hints_available")
@@ -33,12 +34,17 @@ class SettingsStore(private val context: Context) {
             soundEnabled = prefs[Keys.SOUND] ?: true,
             vibrationEnabled = prefs[Keys.VIBRATION] ?: true,
             musicEnabled = prefs[Keys.MUSIC] ?: false,
+            autoLockDisabled = prefs[Keys.AUTO_LOCK_DISABLED] ?: false,
             themeMode = AppThemeMode.fromId(prefs[Keys.THEME]),
             language = AppLanguage.fromCode(prefs[Keys.LANGUAGE]),
             hintsAvailable = prefs[Keys.HINTS] ?: 3,
             highestUnlockedLevel = (prefs[Keys.HIGHEST_LEVEL] ?: 1).coerceAtLeast(1),
             hasSeenTutorial = prefs[Keys.SEEN_TUTORIAL] ?: false
         )
+    }
+
+    suspend fun setAutoLockDisabled(disabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.AUTO_LOCK_DISABLED] = disabled }
     }
 
     suspend fun setSoundEnabled(enabled: Boolean) {

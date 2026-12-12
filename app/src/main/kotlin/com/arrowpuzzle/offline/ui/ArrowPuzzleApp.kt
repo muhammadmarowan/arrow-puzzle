@@ -2,6 +2,7 @@ package com.arrowpuzzle.offline.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -9,12 +10,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arrowpuzzle.offline.ui.i18n.LocalAppStrings
 import com.arrowpuzzle.offline.ui.i18n.stringsFor
 import com.arrowpuzzle.offline.ui.screens.AboutGameScreen
+import com.arrowpuzzle.offline.ui.screens.AwardsScreen
 import com.arrowpuzzle.offline.ui.screens.DailyChallengeScreen
 import com.arrowpuzzle.offline.ui.screens.ExitConfirmationDialog
 import com.arrowpuzzle.offline.ui.screens.GameOverScreen
@@ -24,6 +27,7 @@ import com.arrowpuzzle.offline.ui.screens.HomeScreen
 import com.arrowpuzzle.offline.ui.screens.HowToPlayScreen
 import com.arrowpuzzle.offline.ui.screens.LevelCompleteScreen
 import com.arrowpuzzle.offline.ui.screens.LevelSelectionScreen
+import com.arrowpuzzle.offline.ui.screens.MeScreen
 import com.arrowpuzzle.offline.ui.screens.PauseOverlay
 import com.arrowpuzzle.offline.ui.screens.SettingsScreen
 import com.arrowpuzzle.offline.ui.screens.SplashScreen
@@ -35,11 +39,16 @@ import java.time.LocalDate
 @Composable
 fun ArrowPuzzleApp(
     viewModel: AppViewModel,
+    onUpdateKeepScreenOn: (Boolean) -> Unit,
     onExitApp: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = stringsFor(state.settings.language)
     val todayEpoch = LocalDate.now().toEpochDay()
+
+    LaunchedEffect(state.settings.autoLockDisabled) {
+        onUpdateKeepScreenOn(state.settings.autoLockDisabled)
+    }
 
     BackHandler(enabled = state.route != AppRoute.SPLASH) {
         viewModel.navigateBack()
@@ -50,7 +59,7 @@ fun ArrowPuzzleApp(
             Box(modifier = Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = state.route,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(150)) },
                     label = "routeTransition"
                 ) { route ->
                     when (route) {
@@ -61,15 +70,33 @@ fun ArrowPuzzleApp(
                         AppRoute.HOME -> HomeScreen(
                             currentLevel = state.settings.highestUnlockedLevel,
                             hasSavedSession = state.hasSavedSession,
-                            stats = state.stats,
                             dailyCompletedToday = state.dailyRecords[todayEpoch]?.completed == true,
                             onContinuePlaying = viewModel::continuePlaying,
                             onPlayFresh = { viewModel.startLevel(state.settings.highestUnlockedLevel) },
+                            onPlayTodayDaily = viewModel::startDailyChallenge,
                             onOpenLevelSelection = { viewModel.navigateTo(AppRoute.LEVEL_SELECTION) },
-                            onOpenDailyChallenge = { viewModel.navigateTo(AppRoute.DAILY_CHALLENGE) },
-                            onOpenStatistics = { viewModel.navigateTo(AppRoute.STATISTICS) },
+                            onSelectBottomTab = viewModel::selectBottomTab
+                        )
+
+                        AppRoute.DAILY_CHALLENGE -> DailyChallengeScreen(
+                            dailyRecords = state.dailyRecords,
+                            onPlayDate = viewModel::startDailyChallenge,
+                            onSelectBottomTab = viewModel::selectBottomTab
+                        )
+
+                        AppRoute.ME -> MeScreen(
+                            onOpenAwards = { viewModel.navigateTo(AppRoute.AWARDS) },
+                            onOpenAchievements = { viewModel.navigateTo(AppRoute.STATISTICS) },
                             onOpenSettings = { viewModel.navigateTo(AppRoute.SETTINGS) },
-                            onOpenHowToPlay = { viewModel.navigateTo(AppRoute.HOW_TO_PLAY) }
+                            onOpenLevels = { viewModel.navigateTo(AppRoute.LEVEL_SELECTION) },
+                            onOpenHelp = { viewModel.navigateTo(AppRoute.HOW_TO_PLAY) },
+                            onOpenAbout = { viewModel.navigateTo(AppRoute.ABOUT_GAME) },
+                            onSelectBottomTab = viewModel::selectBottomTab
+                        )
+
+                        AppRoute.AWARDS -> AwardsScreen(
+                            dailyRecords = state.dailyRecords,
+                            onBack = viewModel::navigateBack
                         )
 
                         AppRoute.GAMEPLAY -> {
@@ -81,7 +108,7 @@ fun ArrowPuzzleApp(
                                     onBack = viewModel::goHome,
                                     onPause = viewModel::pauseGame,
                                     onArrowTapped = viewModel::onArrowTapped,
-                                    onOpenHint = viewModel::openHintScreen,
+                                    onQuickUseHint = viewModel::quickOrSheetHint,
                                     onUndo = viewModel::undoMove,
                                     onRestart = viewModel::restartCurrentLevel
                                 )
@@ -118,12 +145,6 @@ fun ArrowPuzzleApp(
                             onSelectLevel = viewModel::startLevel
                         )
 
-                        AppRoute.DAILY_CHALLENGE -> DailyChallengeScreen(
-                            dailyRecords = state.dailyRecords,
-                            onBack = viewModel::navigateBack,
-                            onPlayToday = viewModel::startDailyChallenge
-                        )
-
                         AppRoute.STATISTICS -> StatisticsScreen(
                             stats = state.stats,
                             levelRecords = state.levelRecords,
@@ -135,11 +156,10 @@ fun ArrowPuzzleApp(
                             onBack = viewModel::navigateBack,
                             onToggleSound = viewModel::toggleSound,
                             onToggleVibration = viewModel::toggleVibration,
+                            onToggleAutoLock = viewModel::toggleAutoLock,
                             onToggleMusic = viewModel::toggleMusic,
                             onOpenThemeSelection = { viewModel.navigateTo(AppRoute.THEME_SELECTION) },
-                            onSelectLanguage = viewModel::selectLanguage,
-                            onOpenHowToPlay = { viewModel.navigateTo(AppRoute.HOW_TO_PLAY) },
-                            onOpenAbout = { viewModel.navigateTo(AppRoute.ABOUT_GAME) }
+                            onSelectLanguage = viewModel::selectLanguage
                         )
 
                         AppRoute.HOW_TO_PLAY -> HowToPlayScreen(
@@ -171,7 +191,7 @@ fun ArrowPuzzleApp(
                     }
                 }
 
-                // Screen 4: Pause Modal Overlay
+                // Pause / Quick Menu Modal Overlay
                 if (state.showPauseOverlay && state.session != null && state.route == AppRoute.GAMEPLAY) {
                     PauseOverlay(
                         session = state.session!!,
@@ -182,7 +202,7 @@ fun ArrowPuzzleApp(
                     )
                 }
 
-                // Screen 15: Exit Confirmation Dialog
+                // Exit Confirmation Dialog on Main Home back press
                 if (state.showExitDialog && state.route == AppRoute.HOME) {
                     ExitConfirmationDialog(
                         onStay = viewModel::dismissExitDialog,

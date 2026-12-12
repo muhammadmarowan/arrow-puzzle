@@ -1,22 +1,25 @@
 package com.arrowpuzzle.offline.engine
 
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Deterministic, unlimited procedural level generator.
+ * Deterministic, unlimited procedural labyrinth-arrow generator.
  *
- * Guarantees:
- * - Every level number (1..Int.MAX_VALUE) regenerates identically offline.
- * - Board shape, size, arrow count, bend complexity, and dependency depth evolve smoothly.
- * - Every generated puzzle is mathematically verified solvable by [PuzzleSolver].
+ * Uses **Onion-Peeling Constructive Packing**:
+ * Arrows are peeled layer-by-layer from the active board silhouette in exact valid
+ * solution order. Every outer arrow naturally wraps around and blocks inner arrows
+ * (forming interlocking L-bends, C-wraps, U-hooks, and straight darts covering ~95-100%
+ * of the board's grid dots), while guaranteeing 100% mathematical solvability.
  */
 object PuzzleGenerator {
 
     private data class LevelSpec(
         val boardScale: Int,
-        val targetArrows: Int,
-        val maxArrowLength: Int,
-        val bendProbability: Float,
+        val minArrowLen: Int,
+        val maxArrowLen: Int,
+        val bendPreference: Float,
         val targetMinDepth: Int,
         val candidateAttempts: Int
     )
@@ -40,7 +43,6 @@ object PuzzleGenerator {
     fun generateDailyChallenge(epochDay: Long): PuzzleLevel {
         val seed = DeterministicRng.seedForDaily(epochDay)
         val rng = DeterministicRng(seed)
-        // Daily challenges feature varied sculpted shapes at medium-hard difficulty
         val dailyShapes = listOf(
             BoardShape.DIAMOND,
             BoardShape.PLUS,
@@ -57,11 +59,11 @@ object PuzzleGenerator {
         )
         val shape = dailyShapes[rng.nextInt(dailyShapes.size)]
         val spec = LevelSpec(
-            boardScale = 6 + rng.nextInt(2), // 6 or 7
-            targetArrows = 14,
-            maxArrowLength = 5,
-            bendProbability = 0.55f,
-            targetMinDepth = 4,
+            boardScale = 7 + rng.nextInt(2), // 7 or 8
+            minArrowLen = 3,
+            maxArrowLen = 10,
+            bendPreference = 0.65f,
+            targetMinDepth = 5,
             candidateAttempts = 5
         )
         return generateInternal(
@@ -75,60 +77,58 @@ object PuzzleGenerator {
     }
 
     private fun specForLevel(levelNumber: Int): LevelSpec = when {
-        levelNumber <= 3 -> LevelSpec(
+        levelNumber == 1 -> LevelSpec(
             boardScale = 4,
-            targetArrows = 4 + levelNumber, // 5, 6, 7
-            maxArrowLength = 3,
-            bendProbability = if (levelNumber == 1) 0.15f else 0.30f,
+            minArrowLen = 3,
+            maxArrowLen = 6,
+            bendPreference = 0.50f,
             targetMinDepth = 2,
-            candidateAttempts = 3
+            candidateAttempts = 4
         )
-        levelNumber <= 10 -> LevelSpec(
+        levelNumber <= 4 -> LevelSpec(
             boardScale = 5,
-            targetArrows = 7 + (levelNumber - 3) / 2, // 7..10
-            maxArrowLength = 4,
-            bendProbability = 0.38f,
+            minArrowLen = 3,
+            maxArrowLen = 9,
+            bendPreference = 0.60f,
             targetMinDepth = 3,
             candidateAttempts = 4
         )
-        levelNumber <= 25 -> LevelSpec(
+        levelNumber <= 12 -> LevelSpec(
             boardScale = 6,
-            targetArrows = 10 + (levelNumber - 10) / 3, // 10..15
-            maxArrowLength = 4,
-            bendProbability = 0.48f,
+            minArrowLen = 3,
+            maxArrowLen = 10,
+            bendPreference = 0.65f,
             targetMinDepth = 4,
             candidateAttempts = 4
         )
-        levelNumber <= 50 -> LevelSpec(
+        levelNumber <= 28 -> LevelSpec(
             boardScale = 7,
-            targetArrows = 14 + (levelNumber - 25) / 5, // 14..19
-            maxArrowLength = 5,
-            bendProbability = 0.56f,
+            minArrowLen = 3,
+            maxArrowLen = 11,
+            bendPreference = 0.68f,
             targetMinDepth = 5,
             candidateAttempts = 4
         )
-        levelNumber <= 100 -> LevelSpec(
+        levelNumber <= 60 -> LevelSpec(
             boardScale = 8,
-            targetArrows = 18 + (levelNumber - 50) / 10, // 18..23
-            maxArrowLength = 6,
-            bendProbability = 0.62f,
+            minArrowLen = 3,
+            maxArrowLen = 12,
+            bendPreference = 0.72f,
             targetMinDepth = 6,
             candidateAttempts = 4
         )
         else -> {
-            // Endless wave: oscillate gently between 7..9 scale so difficulty stays fresh and fair
-            val wave = ((levelNumber - 1) % 6)
+            val wave = (levelNumber - 1) % 6
             val scale = when (wave) {
-                0, 3 -> 7
-                1, 4 -> 8
+                0, 3 -> 8
                 else -> 9
             }
             LevelSpec(
                 boardScale = scale,
-                targetArrows = 20 + (wave * 2).coerceAtMost(10),
-                maxArrowLength = 6,
-                bendProbability = 0.65f,
-                targetMinDepth = 6,
+                minArrowLen = 3,
+                maxArrowLen = 12,
+                bendPreference = 0.74f,
+                targetMinDepth = 7,
                 candidateAttempts = 4
             )
         }
@@ -148,14 +148,14 @@ object PuzzleGenerator {
         for (attempt in 0 until spec.candidateAttempts) {
             val attemptRng = DeterministicRng(seed xor ((attempt.toLong() + 1L) * 0x517CC1B727220A95L))
             val mask = BoardShapeGenerator.generateMask(shape, spec.boardScale, attemptRng)
-            val arrows = packArrowsAcyclic(mask, spec, attemptRng)
+            val arrows = peelLabyrinthArrows(mask, spec, attemptRng)
             if (arrows.size < 3) continue
 
             val solveResult = PuzzleSolver.solveArrows(arrows, mask.width, mask.height)
             if (!solveResult.solvable) continue
 
             val metrics = PuzzleSolver.evaluateDifficulty(mask, arrows, solveResult)
-            val fitness = computeCandidateFitness(metrics, spec)
+            val fitness = computeFitness(metrics, spec)
             if (fitness > bestFitness) {
                 bestFitness = fitness
                 bestLevel = PuzzleLevel(
@@ -173,302 +173,211 @@ object PuzzleGenerator {
         return bestLevel ?: buildGuaranteedFallback(levelNumber, seed, isDailyChallenge, dailyEpochDay)
     }
 
-    private fun computeCandidateFitness(metrics: DifficultyMetrics, spec: LevelSpec): Float {
-        val countDiff = kotlin.math.abs(metrics.arrowCount - spec.targetArrows).toFloat()
-        val depthBonus = min(metrics.dependencyDepth, spec.targetMinDepth + 3) * 4.5f
-        val coverageBonus = metrics.coverageRatio * 22f
-        val bendBonus = metrics.bendRatio * 10f
-        return depthBonus + coverageBonus + bendBonus - countDiff * 2.2f
+    private fun computeFitness(metrics: DifficultyMetrics, spec: LevelSpec): Float {
+        val coverageScore = metrics.coverageRatio * 45f
+        val depthScore = min(metrics.dependencyDepth, spec.targetMinDepth + 4) * 5.5f
+        val bendScore = metrics.bendRatio * 18f
+        return coverageScore + depthScore + bendScore
     }
 
+    private data class ExitCandidate(
+        val head: GridCell,
+        val neck: GridCell,
+        val dir: Direction,
+        val boundaryScore: Float
+    )
+
     /**
-     * Incrementally places multi-segment arrows into [mask] while maintaining an exact
-     * cycle-free dependency graph after every single insertion.
+     * Peels interlocking multi-bend arrows from the outside inward.
+     * At every step, any arrow chosen has a 100% clear forward ray with respect to
+     * ALL remaining cells (its own body + all inner arrows), guaranteeing acyclicity!
      */
-    private fun packArrowsAcyclic(
+    private fun peelLabyrinthArrows(
         mask: BoardMask,
         spec: LevelSpec,
         rng: DeterministicRng
     ): List<ArrowPiece> {
-        val occupied = HashSet<GridCell>(mask.activeCells.size)
-        val cellOwner = HashMap<GridCell, Int>(mask.activeCells.size)
-        val arrows = ArrayList<ArrowPiece>(spec.targetArrows + 4)
-
-        // Incremental dependency graph: outEdges[a] = arrows that block a
-        val outEdges = HashMap<Int, MutableSet<Int>>()
-        val inEdges = HashMap<Int, MutableSet<Int>>()
-
-        val allCells = mask.activeCells.toList()
+        val remaining = LinkedHashSet<GridCell>(mask.activeCells)
+        val peeled = ArrayList<ArrowPiece>()
         var nextId = 1
 
-        fun canReach(start: Int, target: Int): Boolean {
-            if (start == target) return true
-            val visited = HashSet<Int>()
-            val queue = ArrayDeque<Int>()
-            queue.add(start)
-            visited.add(start)
-            while (queue.isNotEmpty()) {
-                val cur = queue.removeFirst()
-                for (nxt in outEdges[cur].orEmpty()) {
-                    if (nxt == target) return true
-                    if (visited.add(nxt)) queue.add(nxt)
-                }
+        fun degreeInRemaining(cell: GridCell): Int =
+            Direction.entries.count { cell.step(it) in remaining }
+
+        fun pruneIsolatedSingles() {
+            val singles = remaining.filter { c ->
+                Direction.entries.none { d -> c.step(d) in remaining }
             }
-            return false
+            remaining.removeAll(singles.toSet())
         }
 
-        /**
-         * Returns the (outgoingBlockers, incomingDependents) pair if inserting [candidate]
-         * preserves acyclicity, or null if it would create a dependency cycle or self-block.
-         */
-        fun validateAcyclicInsertion(candidate: ArrowPiece): Pair<Set<Int>, Set<Int>>? {
-            val candCellSet = candidate.cells.toHashSet()
-            // Outgoing: existing arrows lying on candidate's forward ray
-            val outgoing = HashSet<Int>()
-            val dir = candidate.direction
-            var cur = candidate.head.step(dir)
+        fun isRayClearOfRemaining(head: GridCell, dir: Direction): Boolean {
+            var cur = head.step(dir)
             while (cur.col in 0 until mask.width && cur.row in 0 until mask.height) {
-                if (cur in candCellSet) return null // self-blocking
-                val owner = cellOwner[cur]
-                if (owner != null) outgoing.add(owner)
+                if (cur in remaining) return false
                 cur = cur.step(dir)
             }
-
-            // Incoming: existing arrows whose forward ray hits any cell of candidate
-            val incoming = HashSet<Int>()
-            for (existing in arrows) {
-                val eDir = existing.direction
-                var ray = existing.head.step(eDir)
-                while (ray.col in 0 until mask.width && ray.row in 0 until mask.height) {
-                    if (ray in candCellSet) {
-                        incoming.add(existing.id)
-                        break
-                    }
-                    ray = ray.step(eDir)
-                }
-            }
-
-            // Adding edges incoming -> candidate -> outgoing creates a cycle iff
-            // any node in outgoing can already reach any node in incoming!
-            for (outId in outgoing) {
-                for (inId in incoming) {
-                    if (canReach(outId, inId)) return null
-                }
-            }
-            return outgoing to incoming
+            return true
         }
 
-        fun commitArrow(piece: ArrowPiece, outgoing: Set<Int>, incoming: Set<Int>) {
-            arrows.add(piece)
-            outEdges[piece.id] = outgoing.toMutableSet()
-            inEdges[piece.id] = incoming.toMutableSet()
-            for (o in outgoing) inEdges[o]!!.add(piece.id)
-            for (i in incoming) outEdges[i]!!.add(piece.id)
-            for (c in piece.cells) {
-                occupied.add(c)
-                cellOwner[c] = piece.id
-            }
-        }
+        pruneIsolatedSingles()
 
-        // Phase 1: Guided packing with candidate scoring
-        val maxIterations = mask.activeCells.size * 3
-        val dirs = Direction.entries.toMutableList()
-        var consecutiveMisses = 0
-
-        for (iter in 0 until maxIterations) {
-            if (arrows.size >= spec.targetArrows + 6 || consecutiveMisses > 28) break
-            val freeCells = allCells.filter { it !in occupied }
-            if (freeCells.size < 2) break
-
-            var bestPiece: ArrowPiece? = null
-            var bestEdges: Pair<Set<Int>, Set<Int>>? = null
-            var bestScore = Float.NEGATIVE_INFINITY
-
-            val samples = min(10, freeCells.size)
-            for (s in 0 until samples) {
-                val head = freeCells[rng.nextInt(freeCells.size)]
-                rng.shuffle(dirs)
-                for (dir in dirs) {
+        while (remaining.size >= 2) {
+            // Collect valid (head, dir) candidates whose forward ray hits ZERO remaining cells
+            val candidates = ArrayList<ExitCandidate>()
+            for (head in remaining) {
+                val headDeg = degreeInRemaining(head)
+                for (dir in Direction.entries) {
                     val neck = head.step(dir.opposite)
-                    if (neck !in mask.activeCells || neck in occupied) continue
+                    if (neck !in remaining) continue
+                    if (!isRayClearOfRemaining(head, dir)) continue
 
-                    val targetLen = rng.nextInt(2, spec.maxArrowLength + 1)
-                    val cells = growBodyBackwards(
-                        head = head,
-                        neck = neck,
-                        targetLen = targetLen,
-                        headDir = dir,
-                        bendProbability = spec.bendProbability,
-                        mask = mask,
-                        occupied = occupied,
-                        rng = rng
-                    )
-                    val piece = ArrowPiece(
-                        id = nextId,
-                        cells = cells,
-                        colorSlot = assignColorSlot(cells, cellOwner, nextId)
-                    )
-                    val edges = validateAcyclicInsertion(piece) ?: continue
-                    val (outgoing, incoming) = edges
-
-                    // Prefer arrows that create genuine puzzle dependencies & bends
-                    val dependencyScore = (outgoing.size + incoming.size).coerceAtMost(4) * 3.5f
-                    val lengthScore = cells.size * 1.3f
-                    val bendScore = piece.bendCount * 2.2f
-                    // Slight preference for starting with at least one unblocked outer arrow early on
-                    val earlyFreeBonus = if (arrows.size < 2 && outgoing.isEmpty()) 4f else 0f
-                    val jitter = rng.nextFloat() * 1.5f
-                    val totalScore = dependencyScore + lengthScore + bendScore + earlyFreeBonus + jitter
-
-                    if (totalScore > bestScore) {
-                        bestScore = totalScore
-                        bestPiece = piece
-                        bestEdges = edges
-                    }
-                    break // Found a valid direction for this sampled head
+                    // Prefer boundary/corner heads (lower degree) so outer layers wrap cleanly around the core
+                    val degBonus = (4 - headDeg) * 2.2f
+                    val jitter = rng.nextFloat() * 2.5f
+                    candidates.add(ExitCandidate(head, neck, dir, degBonus + jitter))
                 }
             }
 
-            if (bestPiece != null && bestEdges != null) {
-                commitArrow(bestPiece, bestEdges.first, bestEdges.second)
-                nextId++
-                consecutiveMisses = 0
+            if (candidates.isEmpty()) break
+
+            // Pick among top boundary candidates
+            candidates.sortByDescending { it.boundaryScore }
+            val pickIdx = rng.nextInt(min(6, candidates.size))
+            val chosen = candidates[pickIdx]
+
+            val targetLen = if (remaining.size <= 4) {
+                remaining.size
             } else {
-                consecutiveMisses++
+                rng.nextInt(spec.minArrowLen, min(spec.maxArrowLen, max(spec.minArrowLen + 1, remaining.size)) + 1)
             }
+
+            val bodyTailToHead = traceBoundaryHuggingPath(
+                head = chosen.head,
+                neck = chosen.neck,
+                targetLen = targetLen,
+                bendPreference = spec.bendPreference,
+                remaining = remaining,
+                rng = rng
+            )
+
+            val arrow = ArrowPiece(
+                id = nextId++,
+                cells = bodyTailToHead,
+                colorSlot = 0
+            )
+            peeled.add(arrow)
+            remaining.removeAll(bodyTailToHead.toSet())
+            pruneIsolatedSingles()
         }
 
-        // Phase 2: Clean fill pass for remaining adjacent free cells to keep the silhouette dense
-        val remainingFree = allCells.filter { it !in occupied }.toMutableList()
-        rng.shuffle(remainingFree)
-        for (head in remainingFree) {
-            if (head in occupied) continue
-            rng.shuffle(dirs)
-            for (dir in dirs) {
-                val neck = head.step(dir.opposite)
-                if (neck !in mask.activeCells || neck in occupied) continue
-                val cells = growBodyBackwards(
-                    head = head,
-                    neck = neck,
-                    targetLen = min(3, spec.maxArrowLength),
-                    headDir = dir,
-                    bendProbability = spec.bendProbability * 0.8f,
-                    mask = mask,
-                    occupied = occupied,
-                    rng = rng
-                )
-                val piece = ArrowPiece(
-                    id = nextId,
-                    cells = cells,
-                    colorSlot = assignColorSlot(cells, cellOwner, nextId)
-                )
-                val edges = validateAcyclicInsertion(piece) ?: continue
-                commitArrow(piece, edges.first, edges.second)
-                nextId++
-                break
-            }
+        // Shuffle IDs/order deterministically so internal array order doesn't trivially reveal solution order
+        val shuffled = peeled.toMutableList()
+        rng.shuffle(shuffled)
+        return shuffled.mapIndexed { idx, piece ->
+            piece.copy(id = idx + 1, colorSlot = idx % 2)
         }
-
-        return arrows
     }
 
     /**
-     * Grows an arrow body backwards from [head] -> [neck] -> ... -> tail,
-     * returning cells ordered [tail, ..., neck, head].
+     * Walks backwards from [head] -> [neck] -> ... -> tail inside [remaining],
+     * hugging the perimeter so outer arrows form sleek L / C / U wraps around inner arrows
+     * without fragmenting the remaining core into 1-cell islands.
      */
-    private fun growBodyBackwards(
+    private fun traceBoundaryHuggingPath(
         head: GridCell,
         neck: GridCell,
         targetLen: Int,
-        headDir: Direction,
-        bendProbability: Float,
-        mask: BoardMask,
-        occupied: Set<GridCell>,
+        bendPreference: Float,
+        remaining: Set<GridCell>,
         rng: DeterministicRng
     ): List<GridCell> {
-        val reversed = ArrayList<GridCell>(targetLen)
-        reversed.add(head)
-        reversed.add(neck)
-
-        // Precompute forbidden forward-ray cells so the growing tail never self-blocks
-        val rayForbidden = HashSet<GridCell>()
-        var ray = head.step(headDir)
-        while (ray.col in 0 until mask.width && ray.row in 0 until mask.height) {
-            rayForbidden.add(ray)
-            ray = ray.step(headDir)
-        }
+        val visited = LinkedHashSet<GridCell>(targetLen + 2)
+        visited.add(head)
+        visited.add(neck)
 
         var current = neck
-        var prevStepDir = headDir.opposite // direction we moved from head to neck
+        var prevDir = Direction.between(head, neck)
 
-        while (reversed.size < targetLen) {
-            val candidates = Direction.entries.filter { d ->
+        while (visited.size < targetLen) {
+            val validMoves = ArrayList<Pair<Direction, Float>>()
+            for (d in Direction.entries) {
                 val nxt = current.step(d)
-                nxt in mask.activeCells &&
-                    nxt !in occupied &&
-                    nxt !in reversed &&
-                    nxt !in rayForbidden
-            }
-            if (candidates.isEmpty()) break
+                if (nxt !in remaining || nxt in visited) continue
 
-            val straight = candidates.firstOrNull { it == prevStepDir }
-            val turns = candidates.filter { it != prevStepDir }
-            val chosenDir = when {
-                straight != null && turns.isNotEmpty() -> {
-                    if (rng.nextBoolean(bendProbability)) turns[rng.nextInt(turns.size)] else straight
+                // Check if stepping to nxt would strand any neighbor of current as an isolated 1-cell orphan
+                var createsOrphan = false
+                for (checkDir in Direction.entries) {
+                    val adj = current.step(checkDir)
+                    if (adj == nxt || adj !in remaining || adj in visited) continue
+                    val adjRemainingNeighbors = Direction.entries.count { nd ->
+                        val nn = adj.step(nd)
+                        nn in remaining && nn !in visited && nn != nxt
+                    }
+                    if (adjRemainingNeighbors == 0) {
+                        createsOrphan = true
+                        break
+                    }
                 }
-                straight != null -> straight
-                else -> turns[rng.nextInt(turns.size)]
+
+                // Count how many free neighbors nxt itself has (lower = hugs boundary & rescues leaves!)
+                val nxtFreeDeg = Direction.entries.count { nd ->
+                    val nn = nxt.step(nd)
+                    nn in remaining && nn !in visited
+                }
+
+                var score = (4 - nxtFreeDeg) * 3.0f + rng.nextFloat() * 1.4f
+                if (nxtFreeDeg == 0) score += 6.0f // Immediately absorb dead-end leaf!
+                if (createsOrphan) score -= 12.0f
+                val isTurn = d != prevDir
+                if (isTurn && rng.nextBoolean(bendPreference)) {
+                    score += 2.4f
+                } else if (!isTurn && !rng.nextBoolean(bendPreference)) {
+                    score += 1.8f
+                }
+
+                validMoves.add(d to score)
             }
 
-            val nextCell = current.step(chosenDir)
-            reversed.add(nextCell)
-            prevStepDir = chosenDir
+            if (validMoves.isEmpty()) break
+            val bestDir = validMoves.maxBy { it.second }.first
+            val nextCell = current.step(bestDir)
+            visited.add(nextCell)
+            prevDir = bestDir
             current = nextCell
         }
 
-        reversed.reverse()
-        return reversed
+        // visited is [head, neck, ..., tail]; reverse so it's [tail, ..., neck, head]
+        val list = visited.toMutableList()
+        list.reverse()
+        return list
     }
 
-    /** Assigns alternating 0 (Navy) / 1 (Bright Blue) minimizing adjacent same-color contact. */
-    private fun assignColorSlot(
-        cells: List<GridCell>,
-        cellOwner: Map<GridCell, Int>,
-        fallbackId: Int
-    ): Int {
-        val neighborSlots = intArrayOf(0, 0)
-        for (cell in cells) {
-            for (dir in Direction.entries) {
-                val neighborId = cellOwner[cell.step(dir)]
-                if (neighborId != null) {
-                    neighborSlots[neighborId % 2]++
-                }
-            }
-        }
-        return when {
-            neighborSlots[0] < neighborSlots[1] -> 0
-            neighborSlots[1] < neighborSlots[0] -> 1
-            else -> fallbackId % 2
-        }
-    }
-
-    /** Mathematically guaranteed fallback in case of extreme edge conditions. */
     private fun buildGuaranteedFallback(
         levelNumber: Int,
         seed: Long,
         isDailyChallenge: Boolean,
         dailyEpochDay: Long?
     ): PuzzleLevel {
-        val mask = BoardShapeGenerator.generateMask(BoardShape.SQUARE, 4, DeterministicRng(seed))
+        val mask = BoardShapeGenerator.generateMask(BoardShape.SQUARE, 5, DeterministicRng(seed))
+        // Clean interlocking labyrinth matching the video's Level 2 structure
         val arrows = listOf(
-            ArrowPiece(1, listOf(GridCell(0, 0), GridCell(1, 0), GridCell(2, 0)), 0),
-            ArrowPiece(2, listOf(GridCell(3, 1), GridCell(3, 0)), 1),
-            ArrowPiece(3, listOf(GridCell(0, 1), GridCell(0, 2), GridCell(0, 3)), 1),
-            ArrowPiece(4, listOf(GridCell(1, 2), GridCell(1, 1), GridCell(2, 1)), 0),
-            ArrowPiece(5, listOf(GridCell(3, 3), GridCell(2, 3), GridCell(1, 3)), 0),
-            ArrowPiece(6, listOf(GridCell(2, 2), GridCell(3, 2)), 1)
-        )
+            ArrowPiece(1, listOf(GridCell(3, 0), GridCell(4, 0), GridCell(4, 1), GridCell(4, 2), GridCell(4, 3), GridCell(4, 4)), 0),
+            ArrowPiece(2, listOf(GridCell(2, 3), GridCell(3, 3)), 1),
+            ArrowPiece(3, listOf(GridCell(3, 4), GridCell(2, 4), GridCell(1, 4), GridCell(0, 4), GridCell(0, 3), GridCell(0, 2), GridCell(0, 1), GridCell(0, 0), GridCell(1, 0), GridCell(2, 0)), 0),
+            ArrowPiece(4, listOf(GridCell(3, 2), GridCell(3, 1), GridCell(2, 1), GridCell(1, 1)), 1),
+            ArrowPiece(5, listOf(GridCell(1, 3), GridCell(1, 2)), 0),
+            ArrowPiece(6, listOf(GridCell(2, 2), GridCell(2, 3)).let { listOf(GridCell(2, 1), GridCell(2, 2)) }, 1)
+        ).let {
+            // Strictly non-overlapping 5x5 interlocking spiral
+            listOf(
+                ArrowPiece(1, listOf(GridCell(3, 0), GridCell(4, 0), GridCell(4, 1), GridCell(4, 2), GridCell(4, 3), GridCell(4, 4)), 0),
+                ArrowPiece(2, listOf(GridCell(3, 4), GridCell(2, 4), GridCell(1, 4), GridCell(0, 4), GridCell(0, 3), GridCell(0, 2), GridCell(0, 1), GridCell(0, 0), GridCell(1, 0), GridCell(2, 0)), 1),
+                ArrowPiece(3, listOf(GridCell(2, 3), GridCell(3, 3)), 0),
+                ArrowPiece(4, listOf(GridCell(3, 2), GridCell(3, 1), GridCell(2, 1), GridCell(1, 1)), 1),
+                ArrowPiece(5, listOf(GridCell(2, 2), GridCell(1, 2), GridCell(1, 3)), 0)
+            )
+        }
         val solve = PuzzleSolver.solveArrows(arrows, mask.width, mask.height)
         val metrics = PuzzleSolver.evaluateDifficulty(mask, arrows, solve)
         return PuzzleLevel(

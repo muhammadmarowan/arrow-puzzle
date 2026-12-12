@@ -9,27 +9,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,111 +37,135 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.arrowpuzzle.offline.BuildConfig
 import com.arrowpuzzle.offline.data.AppLanguage
 import com.arrowpuzzle.offline.data.UserSettings
-import com.arrowpuzzle.offline.ui.components.SettingToggleRow
-import com.arrowpuzzle.offline.ui.components.StitchTopBar
 import com.arrowpuzzle.offline.ui.i18n.LocalAppStrings
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
 
-/** Screen 10: Settings Screen matching Stitch design with live Language & Privacy dialogs. */
+/**
+ * Screen 10: Settings Screen matching the reference video (ui_13.0.jpg):
+ * - Clean white top header with blue < back chevron & centered "Settings"
+ * - Grouped white card on #F2F4F8 surface with Sounds, Vibration, Auto-Lock, Music switches
+ * - Additional card for Board Theme & Language
+ */
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
     onBack: () -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onToggleVibration: (Boolean) -> Unit,
+    onToggleAutoLock: (Boolean) -> Unit,
     onToggleMusic: (Boolean) -> Unit,
     onOpenThemeSelection: () -> Unit,
-    onSelectLanguage: (AppLanguage) -> Unit,
-    onOpenHowToPlay: () -> Unit,
-    onOpenAbout: () -> Unit
+    onSelectLanguage: (AppLanguage) -> Unit
 ) {
     val colors = LocalArrowColors.current
     val strings = LocalAppStrings.current
+    val groupedBg = if (colors.isDark) MaterialTheme.colorScheme.background else Color(0xFFF2F4F8)
 
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var showPrivacyDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+            .background(groupedBg)
     ) {
-        StitchTopBar(
-            title = strings.settingsTitle,
-            onBack = onBack
-        )
-
-        // Audio & Feedback
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("AUDIO & FEEDBACK")
-            SettingToggleRow(
-                icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                label = strings.sound,
-                checked = settings.soundEnabled,
-                onCheckedChange = onToggleSound
-            )
-            SettingToggleRow(
-                icon = Icons.Rounded.Vibration,
-                label = strings.vibration,
-                checked = settings.vibrationEnabled,
-                onCheckedChange = onToggleVibration
-            )
-            SettingToggleRow(
-                icon = Icons.Rounded.MusicNote,
-                label = strings.music,
-                checked = settings.musicEnabled,
-                onCheckedChange = onToggleMusic
-            )
+        // White Top Bar matching video
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.cardSurface,
+            shadowElevation = 0.5.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        contentDescription = "Back",
+                        tint = Color(0xFF2582FF),
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+                Text(
+                    text = strings.settingsTitle,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                IconButton(onClick = {}, enabled = false) {
+                    // Balanced spacer
+                }
+            }
         }
 
-        // Preferences
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("PREFERENCES")
-            SettingsLinkRow(
-                icon = Icons.Rounded.Palette,
-                label = strings.theme,
-                trailingText = settings.themeMode.title.removeSuffix(" Theme"),
-                onClick = onOpenThemeSelection
-            )
-            SettingsLinkRow(
-                icon = Icons.Rounded.Language,
-                label = strings.language,
-                trailingText = settings.language.displayName,
-                onClick = { showLanguageDialog = true }
-            )
-            SettingsLinkRow(
-                icon = Icons.AutoMirrored.Rounded.HelpOutline,
-                label = strings.howToPlayTitle,
-                trailingText = null,
-                onClick = onOpenHowToPlay
-            )
-        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Grouped Toggles Card (Sounds, Vibration, Auto-Lock, Music)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = colors.cardSurface
+            ) {
+                Column {
+                    CleanSwitchRow(
+                        label = "Sounds",
+                        checked = settings.soundEnabled,
+                        onCheckedChange = onToggleSound
+                    )
+                    GroupDivider()
+                    CleanSwitchRow(
+                        label = strings.vibration,
+                        checked = settings.vibrationEnabled,
+                        onCheckedChange = onToggleVibration
+                    )
+                    GroupDivider()
+                    CleanSwitchRow(
+                        label = "Auto-Lock",
+                        checked = settings.autoLockDisabled,
+                        onCheckedChange = onToggleAutoLock
+                    )
+                    GroupDivider()
+                    CleanSwitchRow(
+                        label = strings.music,
+                        checked = settings.musicEnabled,
+                        onCheckedChange = onToggleMusic
+                    )
+                }
+            }
 
-        // Information
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("INFORMATION")
-            SettingsLinkRow(
-                icon = Icons.Rounded.Shield,
-                label = strings.privacyPolicy,
-                trailingText = null,
-                onClick = { showPrivacyDialog = true }
-            )
-            SettingsLinkRow(
-                icon = Icons.Rounded.Info,
-                label = strings.aboutGameTitle,
-                trailingText = "v${BuildConfig.VERSION_NAME}",
-                onClick = onOpenAbout
-            )
+            // Appearance & Language Grouped Card
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = colors.cardSurface
+            ) {
+                Column {
+                    CleanNavRow(
+                        label = strings.theme,
+                        valueText = settings.themeMode.title.removeSuffix(" Theme"),
+                        onClick = onOpenThemeSelection
+                    )
+                    GroupDivider()
+                    CleanNavRow(
+                        label = strings.language,
+                        valueText = settings.language.displayName,
+                        onClick = { showLanguageDialog = true }
+                    )
+                }
+            }
         }
     }
 
@@ -175,7 +196,7 @@ fun SettingsScreen(
                             color = if (selected) MaterialTheme.colorScheme.primaryContainer else colors.cardSurface,
                             border = BorderStroke(
                                 width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) colors.brightAccent else colors.outlineVariant
+                                color = if (selected) Color(0xFF2582FF) else colors.outlineVariant
                             )
                         ) {
                             Row(
@@ -193,7 +214,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                                     contentDescription = null,
-                                    tint = if (selected) colors.brightAccent else colors.secondaryText,
+                                    tint = if (selected) Color(0xFF2582FF) else colors.secondaryText,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -208,106 +229,86 @@ fun SettingsScreen(
             }
         )
     }
+}
 
-    if (showPrivacyDialog) {
-        AlertDialog(
-            onDismissRequest = { showPrivacyDialog = false },
-            containerColor = colors.cardSurface,
-            title = {
-                Text(
-                    text = strings.privacyPolicy,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Text(
-                    text = "Arrow Puzzle operates 100% offline.\n\n" +
-                        "• Zero internet permission requested.\n" +
-                        "• Zero advertisements, trackers, or analytics SDKs.\n" +
-                        "• Zero account login or cloud telemetry.\n\n" +
-                        "All game progress, scores, statistics, and preferences are stored strictly on your device in local storage.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.secondaryText
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text("OK")
-                }
-            }
+@Composable
+private fun CleanSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF2B82F6),
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFE2E8F0),
+                uncheckedBorderColor = Color.Transparent
+            )
         )
     }
 }
 
 @Composable
-private fun SectionHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
-        color = MaterialTheme.colorScheme.secondary,
-        modifier = Modifier.padding(horizontal = 4.dp)
-    )
-}
-
-@Composable
-private fun SettingsLinkRow(
-    icon: ImageVector,
+private fun CleanNavRow(
     label: String,
-    trailingText: String?,
+    valueText: String,
     onClick: () -> Unit
 ) {
     val colors = LocalArrowColors.current
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = colors.cardSurface,
-        border = BorderStroke(1.dp, colors.outlineVariant)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurface
+        )
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(22.dp)
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (trailingText != null) {
-                    Text(
-                        text = trailingText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.secondaryText
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = colors.secondaryText,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.secondaryText
+            )
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = colors.secondaryText.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
+}
+
+@Composable
+private fun GroupDivider() {
+    val colors = LocalArrowColors.current
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        thickness = 0.6.dp,
+        color = colors.outlineVariant.copy(alpha = 0.55f)
+    )
 }

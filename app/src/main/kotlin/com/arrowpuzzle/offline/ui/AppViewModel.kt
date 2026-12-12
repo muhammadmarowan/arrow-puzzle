@@ -16,6 +16,7 @@ import com.arrowpuzzle.offline.engine.GameStateMachine
 import com.arrowpuzzle.offline.engine.GameStatus
 import com.arrowpuzzle.offline.engine.PuzzleGenerator
 import com.arrowpuzzle.offline.engine.TapOutcome
+import com.arrowpuzzle.offline.ui.components.MainBottomTab
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -31,11 +32,13 @@ import java.time.LocalDate
 enum class AppRoute {
     SPLASH,
     HOME,
+    DAILY_CHALLENGE,
+    ME,
+    AWARDS,
     GAMEPLAY,
     LEVEL_COMPLETE,
     GAME_OVER,
     LEVEL_SELECTION,
-    DAILY_CHALLENGE,
     STATISTICS,
     SETTINGS,
     HOW_TO_PLAY,
@@ -110,6 +113,24 @@ class AppViewModel(
         _uiState.update { it.copy(route = AppRoute.HOME, backStack = emptyList()) }
     }
 
+    fun selectBottomTab(tab: MainBottomTab) {
+        val target = when (tab) {
+            MainBottomTab.MAIN -> AppRoute.HOME
+            MainBottomTab.DAILY -> AppRoute.DAILY_CHALLENGE
+            MainBottomTab.ME -> AppRoute.ME
+        }
+        if (_uiState.value.route == target) return
+        soundEngine?.playButtonClick()
+        _uiState.update {
+            it.copy(
+                route = target,
+                backStack = emptyList(),
+                showPauseOverlay = false,
+                showExitDialog = false
+            )
+        }
+    }
+
     fun navigateTo(route: AppRoute) {
         soundEngine?.playButtonClick()
         _uiState.update { cur ->
@@ -134,7 +155,10 @@ class AppViewModel(
                 resumeGame()
             }
             cur.route == AppRoute.GAMEPLAY -> {
-                pauseGame()
+                goHome()
+            }
+            cur.route == AppRoute.DAILY_CHALLENGE || cur.route == AppRoute.ME -> {
+                _uiState.update { it.copy(route = AppRoute.HOME, backStack = emptyList()) }
             }
             cur.route == AppRoute.HOME -> {
                 _uiState.update { it.copy(showExitDialog = true) }
@@ -246,7 +270,7 @@ class AppViewModel(
                 it.copy(
                     session = session,
                     route = AppRoute.GAMEPLAY,
-                    backStack = listOf(AppRoute.HOME, AppRoute.DAILY_CHALLENGE),
+                    backStack = listOf(AppRoute.DAILY_CHALLENGE),
                     showPauseOverlay = false,
                     hasSavedSession = true,
                     isLoadingLevel = false
@@ -296,11 +320,8 @@ class AppViewModel(
 
     private fun handleLevelCompleted(completedSession: GameSessionState) {
         viewModelScope.launch {
-            // Brief beat so the final arrow's smooth exit animation finishes visibly
-            delay(320L)
             soundEngine?.playLevelComplete()
             val curHints = _uiState.value.settings.hintsAvailable
-            // Recharge 1 offline hint per win (up to 5) so offline hints never permanently run dry
             if (curHints < 5) {
                 repository.setHintsAvailable(curHints + 1)
             }
@@ -320,6 +341,8 @@ class AppViewModel(
                     timeSec = completedSession.elapsedSeconds
                 )
             }
+            // Let the inline "Perfect!" celebration & final snake-glide animation shine on the board before summary
+            delay(1050L)
             _uiState.update {
                 it.copy(
                     route = AppRoute.LEVEL_COMPLETE,
@@ -332,7 +355,7 @@ class AppViewModel(
 
     private fun handleGameOver() {
         viewModelScope.launch {
-            delay(280L)
+            delay(300L)
             soundEngine?.playGameOver()
             repository.clearActiveSession()
             _uiState.update {
@@ -401,6 +424,25 @@ class AppViewModel(
         startTimer()
     }
 
+    /** Instant in-board hint highlight if hints > 0, or opens Smart Hint info screen when 0. */
+    fun quickOrSheetHint() {
+        val cur = _uiState.value
+        val session = cur.session ?: return
+        if (session.status != GameStatus.PLAYING) return
+
+        if (cur.settings.hintsAvailable > 0 && session.hintedArrowId == null) {
+            soundEngine?.playHint()
+            val hinted = GameStateMachine.applyHint(session)
+            _uiState.update { it.copy(session = hinted) }
+            viewModelScope.launch {
+                repository.setHintsAvailable(cur.settings.hintsAvailable - 1)
+                repository.saveActiveSession(hinted.toSnapshot())
+            }
+        } else {
+            openHintScreen()
+        }
+    }
+
     fun openHintScreen() {
         val current = _uiState.value.session ?: return
         if (current.status != GameStatus.PLAYING) return
@@ -467,6 +509,11 @@ class AppViewModel(
     fun toggleVibration(enabled: Boolean) {
         viewModelScope.launch { repository.setVibrationEnabled(enabled) }
         soundEngine?.playButtonClick()
+    }
+
+    fun toggleAutoLock(disabled: Boolean) {
+        soundEngine?.playButtonClick()
+        viewModelScope.launch { repository.setAutoLockDisabled(disabled) }
     }
 
     fun toggleMusic(enabled: Boolean) {

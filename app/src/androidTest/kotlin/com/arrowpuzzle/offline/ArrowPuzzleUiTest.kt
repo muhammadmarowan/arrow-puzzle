@@ -17,36 +17,30 @@ class ArrowPuzzleUiTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun appLaunchesAndNavigatesCoreScreens() {
-        // Wait for splash to finish and Home Screen to appear
+    fun appLaunchesAndNavigatesThreeTabsAndSettings() {
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             runCatching {
-                composeRule.onNodeWithText("Continue Playing").assertIsDisplayed()
+                composeRule.onNodeWithText("Arrow Puzzle").assertIsDisplayed()
                 true
             }.getOrDefault(false)
         }
 
-        // Navigate to Level Selection
-        composeRule.onNodeWithText("Level Selection").performClick()
-        composeRule.onNodeWithText("Levels").assertIsDisplayed()
+        // Switch to Daily tab
+        composeRule.onNodeWithText("Daily").performClick()
+        composeRule.onNodeWithText("Daily Challenges").assertIsDisplayed()
+
+        // Switch to Me tab
+        composeRule.onNodeWithText("Me").performClick()
+        composeRule.onNodeWithText("Awards").assertIsDisplayed()
+        composeRule.onNodeWithText("Achievements").assertIsDisplayed()
+
+        // Open Settings
+        composeRule.onNodeWithText("Settings").performClick()
+        composeRule.onNodeWithText("Sounds").assertIsDisplayed()
+        composeRule.onNodeWithText("Auto-Lock").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Back").performClick()
 
-        // Navigate to Daily Challenge
-        composeRule.onNodeWithText("Daily Challenge").performClick()
-        composeRule.onNodeWithText("This Week").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Back").performClick()
-
-        // Navigate to Statistics
-        composeRule.onNodeWithText("Statistics").performClick()
-        composeRule.onNodeWithText("Pack Progress").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Back").performClick()
-
-        // Navigate to Settings -> Theme -> About
-        composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.onNodeWithText("Settings").assertIsDisplayed()
-        composeRule.onNodeWithText("Theme").performClick()
-        composeRule.onNodeWithText("Board Theme").assertIsDisplayed()
-        composeRule.onNodeWithText("Apply Theme").performClick()
+        // Open About Game
         composeRule.onNodeWithText("About Game").performClick()
         composeRule.onNodeWithText("Arrow Puzzle Offline").assertIsDisplayed()
     }

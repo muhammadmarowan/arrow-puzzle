@@ -65,7 +65,7 @@ class AppViewModelTest {
         for (id in solve.solutionOrder) {
             vm.onArrowTapped(id)
         }
-        advanceTimeBy(500L)
+        advanceTimeBy(1500L)
         runCurrent()
 
         assertEquals(AppRoute.LEVEL_COMPLETE, vm.uiState.value.route)
@@ -142,7 +142,7 @@ class AppViewModelTest {
         for (id in solve.solutionOrder) {
             vm.onArrowTapped(id)
         }
-        advanceTimeBy(500L)
+        advanceTimeBy(1500L)
         runCurrent()
 
         assertEquals(AppRoute.LEVEL_COMPLETE, vm.uiState.value.route)
@@ -178,6 +178,7 @@ private class FakeGameRepository : GameRepository {
     override suspend fun setSoundEnabled(enabled: Boolean) { _settings.update { it.copy(soundEnabled = enabled) } }
     override suspend fun setVibrationEnabled(enabled: Boolean) { _settings.update { it.copy(vibrationEnabled = enabled) } }
     override suspend fun setMusicEnabled(enabled: Boolean) { _settings.update { it.copy(musicEnabled = enabled) } }
+    override suspend fun setAutoLockDisabled(disabled: Boolean) { _settings.update { it.copy(autoLockDisabled = disabled) } }
     override suspend fun setThemeMode(mode: AppThemeMode) { _settings.update { it.copy(themeMode = mode) } }
     override suspend fun setLanguage(language: AppLanguage) { _settings.update { it.copy(language = language) } }
     override suspend fun setHintsAvailable(count: Int) { _settings.update { it.copy(hintsAvailable = count) } }

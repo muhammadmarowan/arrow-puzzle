@@ -101,7 +101,7 @@ data class BoardMask(
 @Serializable
 enum class DifficultyTier(val label: String) {
     EASY("Easy"),
-    MEDIUM("Medium"),
+    MEDIUM("Normal"),
     HARD("Hard"),
     EXPERT("Expert"),
     MASTER("Master")

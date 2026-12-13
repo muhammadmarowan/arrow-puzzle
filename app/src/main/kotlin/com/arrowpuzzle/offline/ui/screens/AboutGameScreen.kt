@@ -30,11 +30,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,7 +60,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,12 +71,10 @@ import com.arrowpuzzle.offline.ui.i18n.LocalAppStrings
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
 
 /**
- * Flagship Bento-Style About Game Screen:
- * - Sculpted Gradient Brand Hero Banner with etched labyrinth motif, official logo,
- *   exact "Arrow Puzzle" title, and 3 glass stat tiles (48 Shapes • ∞ Levels • 5 Languages)
- * - Side-by-side Bento cards for Open-Source Project (MIT) & Native Engine Architecture
- * - Elevated Creator / Developer Card with GitHub avatar, handle, and far-right GitHub profile icon
- * - App-Store-styled "MORE FROM DEVELOPER" showcase cards with gradient "Get App" buttons
+ * Minimalist, Ultra-Polished About Game Screen:
+ * - Clean sculpted Brand Hero Card featuring the unclipped official Arrow Puzzle icon & exact "Arrow Puzzle" title
+ * - Elevated Developer Profile Card with GitHub avatar, name, handle, and far-right GitHub profile icon button
+ * - App-Store-styled "MORE FROM DEVELOPER" showcase cards with tactile "Get App" download pills
  */
 @Composable
 fun AboutGameScreen(
@@ -114,7 +109,7 @@ fun AboutGameScreen(
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         StitchTopBar(
@@ -122,113 +117,108 @@ fun AboutGameScreen(
             onBack = onBack
         )
 
-        // 1. Flagship Sculpted Brand Hero Banner
+        // 1. Clean Sculpted Brand Hero Card (Unclipped Logo + Exact "Arrow Puzzle" Name Only)
         val heroBrush = if (colors.isDark) {
             Brush.linearGradient(
-                colors = listOf(Color(0xFF102242), Color(0xFF173566), Color(0xFF0E1D38))
+                colors = listOf(Color(0xFF0F203E), Color(0xFF173566), Color(0xFF0C1A33))
             )
         } else {
             Brush.linearGradient(
-                colors = listOf(Color(0xFF1C78FA), Color(0xFF135EE0), Color(0xFF0E49B8))
+                colors = listOf(Color(0xFF2384FF), Color(0xFF1565E8), Color(0xFF0E4EC2))
             )
         }
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
+                .shadow(
+                    elevation = if (colors.isDark) 12.dp else 10.dp,
+                    shape = RoundedCornerShape(28.dp),
+                    ambientColor = Color(0x331565E8),
+                    spotColor = Color(0x331565E8)
+                )
+                .clip(RoundedCornerShape(28.dp))
                 .background(heroBrush)
                 .border(
                     width = 1.dp,
-                    color = Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.24f),
-                    shape = RoundedCornerShape(26.dp)
+                    color = Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.28f),
+                    shape = RoundedCornerShape(28.dp)
                 )
         ) {
-            // Subtle etched labyrinth arrow line-art & soft radial light inside the hero banner
+            // Subtle decorative ambient glow & geometric arrow motif in backdrop
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
-                        center = Offset(w * 0.5f, h * 0.18f),
-                        radius = w * 0.55f
+                        colors = listOf(Color.White.copy(alpha = 0.20f), Color.Transparent),
+                        center = Offset(w * 0.5f, h * 0.34f),
+                        radius = w * 0.52f
                     ),
-                    radius = w * 0.55f,
-                    center = Offset(w * 0.5f, h * 0.18f)
+                    radius = w * 0.52f,
+                    center = Offset(w * 0.5f, h * 0.34f)
                 )
-                val lineCol = Color.White.copy(alpha = if (colors.isDark) 0.06f else 0.10f)
-                val leftTrack = Path().apply {
-                    moveTo(w * 0.06f, h * 0.42f)
-                    lineTo(w * 0.06f, h * 0.16f)
-                    lineTo(w * 0.22f, h * 0.16f)
+
+                val lineCol = Color.White.copy(alpha = if (colors.isDark) 0.06f else 0.11f)
+                val stroke = Stroke(width = 6.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+                val leftMotif = Path().apply {
+                    moveTo(w * 0.08f, h * 0.72f)
+                    lineTo(w * 0.08f, h * 0.28f)
+                    lineTo(w * 0.22f, h * 0.28f)
                 }
-                val rightTrack = Path().apply {
-                    moveTo(w * 0.94f, h * 0.26f)
-                    lineTo(w * 0.94f, h * 0.52f)
-                    lineTo(w * 0.78f, h * 0.52f)
+                val rightMotif = Path().apply {
+                    moveTo(w * 0.92f, h * 0.28f)
+                    lineTo(w * 0.92f, h * 0.72f)
+                    lineTo(w * 0.78f, h * 0.72f)
                 }
-                drawPath(leftTrack, lineCol, style = Stroke(width = 7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawPath(rightTrack, lineCol, style = Stroke(width = 7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(leftMotif, lineCol, style = stroke)
+                drawPath(rightMotif, lineCol, style = stroke)
             }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 22.dp),
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Surface(
-                    modifier = Modifier.size(88.dp),
-                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier
+                        .size(104.dp)
+                        .shadow(
+                            elevation = 14.dp,
+                            shape = RoundedCornerShape(26.dp),
+                            ambientColor = Color.Black.copy(alpha = 0.28f),
+                            spotColor = Color.Black.copy(alpha = 0.28f)
+                        ),
+                    shape = RoundedCornerShape(26.dp),
                     color = Color.White,
-                    border = BorderStroke(2.dp, Color.White.copy(alpha = 0.75f)),
-                    shadowElevation = 8.dp
+                    border = BorderStroke(2.dp, Color.White.copy(alpha = 0.90f))
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_app_logo),
                         contentDescription = "Arrow Puzzle Logo",
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(24.dp))
                     )
                 }
 
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "Arrow Puzzle",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 26.sp,
-                            letterSpacing = (-0.4).sp
-                        ),
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Handcrafted Procedural Logic Labyrinth",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.82f),
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                // 3 Glass Bento Stat Tiles
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    HeroGlassMetricTile(value = "48", label = "Shapes", modifier = Modifier.weight(1f))
-                    HeroGlassMetricTile(value = "∞", label = "Levels", modifier = Modifier.weight(1f))
-                    HeroGlassMetricTile(value = "5", label = "Languages", modifier = Modifier.weight(1f))
-                }
+                Text(
+                    text = "Arrow Puzzle",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 27.sp,
+                        letterSpacing = (-0.5).sp
+                    ),
+                    color = Color.White
+                )
             }
         }
 
-        // 2. Developer Profile Card (GitHub Avatar + Name + Handle + Far-Right GitHub Mark -> Opens Profile)
+        // 2. Developer Profile Card (Avatar + Name + Handle + Far-Right GitHub Icon -> Direct Profile)
         val devInteraction = remember { MutableInteractionSource() }
         val devPressed by devInteraction.collectIsPressedAsState()
         val devScale by animateFloatAsState(
@@ -249,7 +239,7 @@ fun AboutGameScreen(
                 ),
             shape = RoundedCornerShape(22.dp),
             color = colors.cardSurface,
-            border = BorderStroke(1.dp, colors.outlineVariant)
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.75f))
         ) {
             Row(
                 modifier = Modifier
@@ -339,108 +329,7 @@ fun AboutGameScreen(
             }
         }
 
-        // 3. Bento 2-Column Info Row (Open-Source Repo + Native Engine)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Left Bento: Open-Source Project (Clickable -> GitHub Repo)
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable { openUrl(GitHubService.CURRENT_REPO_URL) },
-                shape = RoundedCornerShape(20.dp),
-                color = colors.cardSurface,
-                border = BorderStroke(1.dp, colors.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(15.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF10B981).copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Code,
-                                contentDescription = null,
-                                tint = Color(0xFF10B981),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = "Open Repository",
-                            tint = colors.secondaryText,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Text(
-                        text = "Open-Source",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "MIT Licensed on GitHub • Tap to explore source",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
-                        color = colors.secondaryText,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            // Right Bento: Native Engine
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(20.dp),
-                color = colors.cardSurface,
-                border = BorderStroke(1.dp, colors.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(15.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.brightAccent.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Layers,
-                            contentDescription = null,
-                            tint = colors.brightAccent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Text(
-                        text = "Native Engine",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Kotlin & Compose 60/120Hz Onion-Peel Solver",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
-                        color = colors.secondaryText,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-
-        // 4. "MORE FROM DEVELOPER" App-Store Showcase Section
+        // 3. "MORE FROM DEVELOPER" App Showcase Section
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -487,50 +376,32 @@ fun AboutGameScreen(
 }
 
 @Composable
-private fun HeroGlassMetricTile(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
-            .padding(vertical = 9.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(1.dp)
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 19.sp
-            ),
-            color = Color.White
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            color = Color.White.copy(alpha = 0.80f)
-        )
-    }
-}
-
-@Composable
 private fun DeveloperAppCard(
     app: DeveloperAppItem,
     onGetApp: () -> Unit
 ) {
     val colors = LocalArrowColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "devAppCardScale"
+    )
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .scale(scale)
             .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onGetApp),
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onGetApp
+            ),
         shape = RoundedCornerShape(22.dp),
         color = colors.cardSurface,
-        border = BorderStroke(1.dp, colors.outlineVariant)
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.75f))
     ) {
         Row(
             modifier = Modifier

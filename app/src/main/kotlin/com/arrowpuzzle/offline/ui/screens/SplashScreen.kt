@@ -75,8 +75,7 @@ fun SplashScreen(
                 contentDescription = "Arrow Puzzle Icon",
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(24.dp))
             )
         }
     }

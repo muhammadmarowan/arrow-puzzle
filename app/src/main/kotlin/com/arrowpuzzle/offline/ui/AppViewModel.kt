@@ -254,11 +254,13 @@ class AppViewModel(
                 PuzzleGenerator.generateLevel(levelNumber.coerceAtLeast(1))
             }
             val session = GameStateMachine.startLevel(level)
+            repository.setHintsAvailable(UserSettings.DEFAULT_HINTS_PER_LEVEL)
             repository.recordPuzzleStarted()
             repository.saveActiveSession(session.toSnapshot())
             _uiState.update {
                 it.copy(
                     session = session,
+                    settings = it.settings.copy(hintsAvailable = UserSettings.DEFAULT_HINTS_PER_LEVEL),
                     route = AppRoute.GAMEPLAY,
                     backStack = listOf(AppRoute.HOME),
                     showPauseOverlay = false,
@@ -283,11 +285,13 @@ class AppViewModel(
                 PuzzleGenerator.generateLevel(1)
             }
             val session = GameStateMachine.startLevel(level)
+            repository.setHintsAvailable(UserSettings.DEFAULT_HINTS_PER_LEVEL)
             repository.recordPuzzleStarted()
             repository.saveActiveSession(session.toSnapshot())
             _uiState.update {
                 it.copy(
                     session = session,
+                    settings = it.settings.copy(hintsAvailable = UserSettings.DEFAULT_HINTS_PER_LEVEL),
                     route = AppRoute.GAMEPLAY,
                     backStack = listOf(AppRoute.HOME),
                     showPauseOverlay = false,
@@ -336,11 +340,13 @@ class AppViewModel(
                 PuzzleGenerator.generateDailyChallenge(epochDay)
             }
             val session = GameStateMachine.startLevel(level)
+            repository.setHintsAvailable(UserSettings.DEFAULT_HINTS_PER_LEVEL)
             repository.recordPuzzleStarted()
             repository.saveActiveDailySession(session.toSnapshot())
             _uiState.update {
                 it.copy(
                     session = session,
+                    settings = it.settings.copy(hintsAvailable = UserSettings.DEFAULT_HINTS_PER_LEVEL),
                     route = AppRoute.GAMEPLAY,
                     backStack = listOf(AppRoute.DAILY_CHALLENGE),
                     showPauseOverlay = false,
@@ -406,9 +412,9 @@ class AppViewModel(
         completionTransitionJob?.cancel()
         completionTransitionJob = viewModelScope.launch {
             soundEngine?.playLevelComplete()
-            val curHints = _uiState.value.settings.hintsAvailable
-            if (curHints < 5) {
-                repository.setHintsAvailable(curHints + 1)
+            repository.setHintsAvailable(UserSettings.DEFAULT_HINTS_PER_LEVEL)
+            _uiState.update {
+                it.copy(settings = it.settings.copy(hintsAvailable = UserSettings.DEFAULT_HINTS_PER_LEVEL))
             }
             if (completedSession.level.isDailyChallenge && completedSession.level.dailyEpochDay != null) {
                 repository.recordDailyCompleted(
@@ -457,6 +463,7 @@ class AppViewModel(
         viewModelScope.launch {
             delay(300L)
             soundEngine?.playGameOver()
+            repository.setHintsAvailable(UserSettings.DEFAULT_HINTS_PER_LEVEL)
             if (isDaily) {
                 repository.clearActiveDailySession()
             } else {
@@ -465,6 +472,7 @@ class AppViewModel(
             _uiState.update {
                 it.copy(
                     route = AppRoute.GAME_OVER,
+                    settings = it.settings.copy(hintsAvailable = UserSettings.DEFAULT_HINTS_PER_LEVEL),
                     showPauseOverlay = false,
                     hasSavedSession = if (isDaily) it.hasSavedSession else false,
                     todayDailyProgress = if (isDaily) 0f else it.todayDailyProgress
@@ -492,6 +500,7 @@ class AppViewModel(
         _uiState.update {
             it.copy(
                 session = fresh,
+                settings = it.settings.copy(hintsAvailable = UserSettings.DEFAULT_HINTS_PER_LEVEL),
                 route = AppRoute.GAMEPLAY,
                 showPauseOverlay = false,
                 hasSavedSession = if (isDaily) it.hasSavedSession else true,
@@ -499,6 +508,7 @@ class AppViewModel(
             )
         }
         viewModelScope.launch {
+            repository.setHintsAvailable(UserSettings.DEFAULT_HINTS_PER_LEVEL)
             repository.recordPuzzleStarted()
             repository.saveActiveSession(fresh.toSnapshot())
         }

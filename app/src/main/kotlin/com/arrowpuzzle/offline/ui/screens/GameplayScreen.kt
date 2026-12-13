@@ -157,26 +157,42 @@ fun GameplayScreen(
 
     val remainingCount = (session.totalArrows - session.clearedCount).coerceAtLeast(0)
     val isCompleted = session.status == GameStatus.COMPLETED || remainingCount == 0
-    val clearRatio = if (session.totalArrows > 0) {
-        (session.clearedCount.toFloat() / session.totalArrows.toFloat()).coerceIn(0f, 1f)
-    } else 0f
-    val animatedClearRatio by animateFloatAsState(
-        targetValue = clearRatio,
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
-        label = "boardClearProgress"
-    )
 
-    // Track clean consecutive arrow-clear streak on the active board
-    var cleanStreak by remember(session.level.seed) { mutableIntStateOf(0) }
-    var lastObservedCleared by remember(session.level.seed) { mutableIntStateOf(session.clearedCount) }
-    var lastObservedBlocked by remember(session.level.seed) { mutableIntStateOf(session.blockedEventCounter) }
-    LaunchedEffect(session.clearedCount, session.blockedEventCounter) {
-        if (session.blockedEventCounter > lastObservedBlocked) {
-            cleanStreak = 0
-            lastObservedBlocked = session.blockedEventCounter
-        } else if (session.clearedCount > lastObservedCleared) {
-            cleanStreak += (session.clearedCount - lastObservedCleared)
-            lastObservedCleared = session.clearedCount
+    // Milestone popup right underneath the 3 hearts ONLY when crossing 30%, 50%, or 70% completion
+    fun computeMilestoneBucket(cleared: Int, total: Int): Int {
+        if (total <= 0) return 0
+        val pct = (cleared * 100) / total
+        return when {
+            pct >= 70 -> 70
+            pct >= 50 -> 50
+            pct >= 30 -> 30
+            else -> 0
+        }
+    }
+
+    var highestMilestoneTriggered by remember(session.level.seed) {
+        mutableIntStateOf(computeMilestoneBucket(session.clearedCount, session.totalArrows))
+    }
+    var activeMilestonePopup by remember(session.level.seed) { mutableStateOf<Int?>(null) }
+    var milestoneNonce by remember(session.level.seed) { mutableIntStateOf(0) }
+
+    LaunchedEffect(session.clearedCount, session.totalArrows, isCompleted, session.level.seed) {
+        if (isCompleted) {
+            activeMilestonePopup = null
+            return@LaunchedEffect
+        }
+        val bucket = computeMilestoneBucket(session.clearedCount, session.totalArrows)
+        if (bucket > highestMilestoneTriggered) {
+            highestMilestoneTriggered = bucket
+            activeMilestonePopup = bucket
+            milestoneNonce++
+        }
+    }
+
+    LaunchedEffect(milestoneNonce) {
+        if (milestoneNonce > 0 && activeMilestonePopup != null) {
+            delay(1400L)
+            activeMilestonePopup = null
         }
     }
 
@@ -379,30 +395,6 @@ fun GameplayScreen(
                         }
                     }
                 }
-
-                // Subtle 3dp Board-Completion Hairline Progress Bar
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp)
-                        .height(3.5.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(colors.pillSurface)
-                ) {
-                    if (animatedClearRatio > 0f) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(animatedClearRatio)
-                                .height(3.5.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF53A8FF), colors.brightAccent)
-                                    )
-                                )
-                        )
-                    }
-                }
             }
 
             // 2. Open Full-Screen Puzzle Canvas + Glitch-Free Animated Celebration
@@ -424,27 +416,23 @@ fun GameplayScreen(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // Subtle floating Clean Streak micro-pill when clearing 4+ arrows smoothly in a row
+                // Game-styled Milestone Popup right underneath the 3 hearts at 30%, 50%, and 70%
+                var displayedMilestone by remember(session.level.seed) { mutableIntStateOf(30) }
+                if (activeMilestonePopup != null) {
+                    displayedMilestone = activeMilestonePopup!!
+                }
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = cleanStreak >= 4 && !isCompleted,
+                    visible = activeMilestonePopup != null && !isCompleted,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 6.dp),
-                    enter = scaleIn(initialScale = 0.85f) + fadeIn(tween(150)),
-                    exit = fadeOut(tween(140))
+                        .padding(top = 8.dp),
+                    enter = scaleIn(
+                        initialScale = 0.74f,
+                        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f)
+                    ) + slideInVertically { -it / 2 } + fadeIn(tween(140)),
+                    exit = scaleOut(targetScale = 0.86f, animationSpec = tween(150)) + fadeOut(tween(150))
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = colors.brightAccent.copy(alpha = if (colors.isDark) 0.20f else 0.12f),
-                        border = BorderStroke(1.dp, colors.brightAccent.copy(alpha = 0.35f))
-                    ) {
-                        Text(
-                            text = "⚡ ${cleanStreak}x Clean Streak",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.brightAccent,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                        )
-                    }
+                    MilestoneGamePopupBadge(milestonePercent = displayedMilestone)
                 }
 
                 if (currentZoom > 1.06f && !isCompleted) {
@@ -1495,4 +1483,61 @@ private fun DrawScope.drawMiniHeart(center: Offset, r: Float, color: Color) {
         close()
     }
     drawPath(path, color)
+}
+
+@Composable
+private fun MilestoneGamePopupBadge(milestonePercent: Int) {
+    val (gradStart, gradEnd, labelText) = when {
+        milestonePercent >= 70 -> Triple(Color(0xFF10B981), Color(0xFF059669), "70% Completed!")
+        milestonePercent >= 50 -> Triple(Color(0xFFF59E0B), Color(0xFFD97706), "50% Halfway!")
+        else -> Triple(Color(0xFF2584FF), Color(0xFF1565D8), "30% Completed!")
+    }
+
+    val pulse = rememberInfiniteTransition(label = "milestoneStarPulse")
+    val starRot by pulse.animateFloat(
+        initialValue = -10f,
+        targetValue = 10f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(420, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "milestoneStarRot"
+    )
+
+    Surface(
+        modifier = Modifier.shadow(
+            elevation = 10.dp,
+            shape = RoundedCornerShape(999.dp),
+            ambientColor = gradEnd.copy(alpha = 0.45f),
+            spotColor = gradEnd.copy(alpha = 0.45f)
+        ),
+        shape = RoundedCornerShape(999.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.42f))
+    ) {
+        Row(
+            modifier = Modifier
+                .background(Brush.horizontalGradient(listOf(gradStart, gradEnd)))
+                .padding(horizontal = 16.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Canvas(modifier = Modifier.size(16.dp)) {
+                drawMiniStar(
+                    center = Offset(size.width * 0.5f, size.height * 0.5f),
+                    outerR = size.minDimension * 0.48f,
+                    color = Color(0xFFFFF3B0),
+                    rotationDeg = starRot
+                )
+            }
+            Text(
+                text = labelText,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.2.sp
+                ),
+                color = Color.White
+            )
+        }
+    }
 }

@@ -91,46 +91,47 @@ class SoundEngine(private val context: Context) {
         }
     }
 
-    /** Exact short, crisp tactile puzzle pop matched to the reference gameplay audio (consistent pitch, no cartoon scale). */
+    /** Exact short, crisp tactile puzzle pop matched to the reference gameplay audio + HD micro-tick haptic. */
     fun playArrowClear(@Suppress("UNUSED_PARAMETER") comboStep: Int = 0) {
         if (soundEnabled && arrowClearId != 0) {
             soundPool?.play(arrowClearId, 0.86f, 0.86f, 1, 0, 1.0f)
         }
-        vibratePulse(durationMs = 55L)
+        vibrateCrispTap(intensityScale = 0.72f, fallbackMs = 18L, fallbackAmplitude = 145)
     }
 
-    /** Tactile feedback when tapping a blocked arrow during puzzle solving. */
+    /** Crisp double-knock collision feedback when tapping a blocked arrow during puzzle solving. */
     fun playBlockedError() {
         if (soundEnabled && errorId != 0) {
             soundPool?.play(errorId, 0.85f, 0.85f, 1, 0, 1.0f)
         }
-        vibrateWaveform(timings = longArrayOf(0L, 75L, 50L, 95L))
+        vibrateBlockedCollision()
     }
 
     fun playHint() {
         if (soundEnabled && hintId != 0) {
             soundPool?.play(hintId, 0.78f, 0.78f, 1, 0, 1.0f)
         }
+        vibrateCrispTap(intensityScale = 0.48f, fallbackMs = 14L, fallbackAmplitude = 105)
     }
 
-    /** Celebratory puzzle-solved fanfare + unmistakable multi-pulse victory vibration. */
+    /** Celebratory puzzle-solved fanfare + refined ascending triple-pulse HD victory haptic. */
     fun playLevelComplete() {
         if (soundEnabled && completeId != 0) {
             soundPool?.play(completeId, 0.94f, 0.94f, 2, 0, 1.0f)
         }
-        vibrateWaveform(timings = longArrayOf(0L, 80L, 55L, 95L, 55L, 145L))
+        vibrateVictoryFlourish()
     }
 
     fun playGameOver() {
         if (soundEnabled && gameOverId != 0) {
             soundPool?.play(gameOverId, 0.85f, 0.85f, 2, 0, 1.0f)
         }
-        vibrateWaveform(timings = longArrayOf(0L, 90L, 60L, 130L))
+        vibrateGameOverThud()
     }
 
-    /** Quick confirmation pulse when user toggles Vibration ON in Settings. */
+    /** Crisp confirmation double-tick when user toggles Vibration ON in Settings. */
     fun playVibrationPreview() {
-        vibratePulse(durationMs = 95L)
+        vibrateCrispTap(intensityScale = 0.85f, fallbackMs = 24L, fallbackAmplitude = 175)
     }
 
     fun setMusicEnabled(enabled: Boolean) {
@@ -205,12 +206,18 @@ class SoundEngine(private val context: Context) {
         soundPool = null
     }
 
-    private fun vibratePulse(durationMs: Long) {
+    /**
+     * Flagship HD Single-Tap Haptic:
+     * Uses hardware LRA Primitive Composition (TICK / CLICK) on Android 11+ when supported,
+     * and tight amplitude-sculpted micro-pulses on standard actuators for zero buzz/rattle.
+     */
+    private fun vibrateCrispTap(intensityScale: Float, fallbackMs: Long, fallbackAmplitude: Int) {
         if (!vibrationEnabled) return
         runCatching {
             val vib = getVibrator()
             if (vib != null && vib.hasVibrator()) {
-                val effect = VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE)
+                val effect = buildPrimitiveTapOrNull(vib, intensityScale)
+                    ?: createSculptedOneShot(vib, fallbackMs, fallbackAmplitude)
                 dispatchVibration(vib, effect)
             } else {
                 triggerViewHapticFallback()
@@ -220,18 +227,124 @@ class SoundEngine(private val context: Context) {
         }
     }
 
-    private fun vibrateWaveform(timings: LongArray) {
+    private fun vibrateBlockedCollision() {
         if (!vibrationEnabled) return
         runCatching {
             val vib = getVibrator()
             if (vib != null && vib.hasVibrator()) {
-                val effect = VibrationEffect.createWaveform(timings, -1)
+                val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                    vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)
+                ) {
+                    VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.82f)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 46)
+                        .compose()
+                } else {
+                    createSculptedWaveform(
+                        vib = vib,
+                        timings = longArrayOf(0L, 22L, 38L, 30L),
+                        amplitudes = intArrayOf(0, 185, 0, 235)
+                    )
+                }
                 dispatchVibration(vib, effect)
             } else {
                 triggerViewHapticFallback()
             }
         }.onFailure {
             triggerViewHapticFallback()
+        }
+    }
+
+    private fun vibrateVictoryFlourish() {
+        if (!vibrationEnabled) return
+        runCatching {
+            val vib = getVibrator()
+            if (vib != null && vib.hasVibrator()) {
+                val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                    vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)
+                ) {
+                    val tickOrClick = if (vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)) {
+                        VibrationEffect.Composition.PRIMITIVE_TICK
+                    } else {
+                        VibrationEffect.Composition.PRIMITIVE_CLICK
+                    }
+                    VibrationEffect.startComposition()
+                        .addPrimitive(tickOrClick, 0.58f)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.80f, 52)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 68)
+                        .compose()
+                } else {
+                    createSculptedWaveform(
+                        vib = vib,
+                        timings = longArrayOf(0L, 18L, 42L, 24L, 48L, 36L),
+                        amplitudes = intArrayOf(0, 135, 0, 185, 0, 245)
+                    )
+                }
+                dispatchVibration(vib, effect)
+            } else {
+                triggerViewHapticFallback()
+            }
+        }.onFailure {
+            triggerViewHapticFallback()
+        }
+    }
+
+    private fun vibrateGameOverThud() {
+        if (!vibrationEnabled) return
+        runCatching {
+            val vib = getVibrator()
+            if (vib != null && vib.hasVibrator()) {
+                val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                    vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)
+                ) {
+                    VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.92f)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.65f, 76)
+                        .compose()
+                } else {
+                    createSculptedWaveform(
+                        vib = vib,
+                        timings = longArrayOf(0L, 30L, 54L, 42L),
+                        amplitudes = intArrayOf(0, 220, 0, 165)
+                    )
+                }
+                dispatchVibration(vib, effect)
+            } else {
+                triggerViewHapticFallback()
+            }
+        }.onFailure {
+            triggerViewHapticFallback()
+        }
+    }
+
+    private fun buildPrimitiveTapOrNull(vib: Vibrator, scale: Float): VibrationEffect? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val clamped = scale.coerceIn(0.25f, 1.0f)
+        return when {
+            vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK) -> {
+                VibrationEffect.startComposition()
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, clamped)
+                    .compose()
+            }
+            vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK) -> {
+                VibrationEffect.startComposition()
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, (clamped * 0.85f).coerceIn(0.25f, 1f))
+                    .compose()
+            }
+            else -> null
+        }
+    }
+
+    private fun createSculptedOneShot(vib: Vibrator, durationMs: Long, amplitude: Int): VibrationEffect {
+        val amp = if (vib.hasAmplitudeControl()) amplitude.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
+        return VibrationEffect.createOneShot(durationMs, amp)
+    }
+
+    private fun createSculptedWaveform(vib: Vibrator, timings: LongArray, amplitudes: IntArray): VibrationEffect {
+        return if (vib.hasAmplitudeControl()) {
+            VibrationEffect.createWaveform(timings, amplitudes, -1)
+        } else {
+            VibrationEffect.createWaveform(timings, -1)
         }
     }
 
@@ -262,8 +375,13 @@ class SoundEngine(private val context: Context) {
         val view = hostViewRef?.get() ?: return
         view.post {
             runCatching {
+                val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    HapticFeedbackConstants.CONFIRM
+                } else {
+                    HapticFeedbackConstants.KEYBOARD_TAP
+                }
                 view.performHapticFeedback(
-                    HapticFeedbackConstants.LONG_PRESS,
+                    constant,
                     HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
                 )
             }

@@ -41,9 +41,10 @@ object GitHubService {
     const val DEVELOPER_NAME = "Muhammad Marowan"
     const val DEVELOPER_HANDLE = "@muhammadmarowan"
     const val DEVELOPER_PROFILE_URL = "https://github.com/muhammadmarowan"
-    const val CURRENT_REPO_NAME = "arrow-puzzle-offline"
-    const val CURRENT_REPO_URL = "https://github.com/muhammadmarowan/arrow-puzzle-offline"
-    private const val RELEASES_API = "https://api.github.com/repos/muhammadmarowan/arrow-puzzle-offline/releases"
+    const val CURRENT_REPO_NAME = "arrow-puzzle"
+    private val SELF_REPO_NAMES = setOf("arrow-puzzle", "arrow-puzzle-offline")
+    const val CURRENT_REPO_URL = "https://github.com/muhammadmarowan/arrow-puzzle"
+    private const val RELEASES_API = "https://api.github.com/repos/muhammadmarowan/arrow-puzzle/releases"
     private const val USER_REPOS_API = "https://api.github.com/users/muhammadmarowan/repos?sort=updated&per_page=30"
     private const val AVATAR_URL = "https://avatars.githubusercontent.com/u/214385167?v=4"
 
@@ -150,7 +151,7 @@ object GitHubService {
                 val repo = arr.getJSONObject(i)
                 if (repo.optBoolean("fork", false)) continue
                 val name = repo.optString("name", "")
-                if (name.isBlank() || name.equals(CURRENT_REPO_NAME, ignoreCase = true)) continue
+                if (name.isBlank() || SELF_REPO_NAMES.any { it.equals(name, ignoreCase = true) }) continue
 
                 val desc = repo.optString("description", "").takeIf { it.isNotBlank() && it != "null" }
                     ?: "Open-source application by $DEVELOPER_NAME"
@@ -214,6 +215,7 @@ object GitHubService {
             requestMethod = "GET"
             connectTimeout = 10_000
             readTimeout = 12_000
+            instanceFollowRedirects = true
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "ArrowPuzzle-Android")
         }

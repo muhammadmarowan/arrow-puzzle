@@ -6,10 +6,12 @@ import com.arrowpuzzle.offline.data.DailyRecord
 import com.arrowpuzzle.offline.data.GameRepository
 import com.arrowpuzzle.offline.data.GitHubService
 import com.arrowpuzzle.offline.data.LevelRecord
+import com.arrowpuzzle.offline.data.OverallStats
 import com.arrowpuzzle.offline.data.UserSettings
 import com.arrowpuzzle.offline.engine.GameStatus
 import com.arrowpuzzle.offline.engine.PuzzleSolver
 import com.arrowpuzzle.offline.engine.SavedGameSnapshot
+import com.arrowpuzzle.offline.ui.screens.buildAchievementsCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -164,6 +166,65 @@ class AppViewModelTest {
                 GitHubService.parseVersion("1.0.0")
             )
         )
+    }
+
+    @Test
+    fun fiveHintsResetOnNextLevelAndOnGameOverAndAchievementsAutoExpand() = runTest {
+        val repo = FakeGameRepository()
+        val vm = AppViewModel(repo, soundEngine = null)
+        runCurrent()
+
+        assertEquals(5, vm.uiState.value.settings.hintsAvailable)
+
+        // Start a mid-game level guaranteed to have blocked arrows
+        vm.startLevel(12)
+        waitUntil { vm.uiState.value.session != null && vm.uiState.value.route == AppRoute.GAMEPLAY }
+        assertEquals(5, vm.uiState.value.settings.hintsAvailable)
+
+        // Use a hint -> drops to 4
+        vm.quickOrSheetHint()
+        runCurrent()
+        assertEquals(4, vm.uiState.value.settings.hintsAvailable)
+
+        // Move to another level -> hints reset back to 5!
+        vm.startLevel(15)
+        waitUntil { vm.uiState.value.session?.level?.levelNumber == 15 }
+        assertEquals(5, vm.uiState.value.settings.hintsAvailable)
+
+        // Use a hint on level 15 -> drops to 4, then trigger Game Over (3 blocked taps)
+        vm.quickOrSheetHint()
+        runCurrent()
+        assertEquals(4, vm.uiState.value.settings.hintsAvailable)
+
+        val lvl15 = vm.uiState.value.session!!.level
+        val blockedArrow = lvl15.arrows.first { a ->
+            !PuzzleSolver.isClear(a, lvl15.arrows, lvl15.mask.width, lvl15.mask.height)
+        }
+        repeat(3) {
+            vm.onArrowTapped(blockedArrow.id)
+        }
+        advanceTimeBy(400L)
+        runCurrent()
+
+        assertEquals(AppRoute.GAME_OVER, vm.uiState.value.route)
+        assertEquals(5, vm.uiState.value.settings.hintsAvailable)
+
+        // Retry from Game Over -> back in GAMEPLAY with 3 lives and 5 hints
+        vm.restartCurrentLevel()
+        runCurrent()
+        assertEquals(AppRoute.GAMEPLAY, vm.uiState.value.route)
+        assertEquals(3, vm.uiState.value.session?.livesRemaining)
+        assertEquals(5, vm.uiState.value.settings.hintsAvailable)
+        vm.goHome()
+        runCurrent()
+
+        // Verify achievements automatically expand as levelsCompleted increases
+        val ach0 = buildAchievementsCatalog(OverallStats(levelsCompleted = 0))
+        val ach25 = buildAchievementsCatalog(OverallStats(levelsCompleted = 25))
+        val ach650 = buildAchievementsCatalog(OverallStats(levelsCompleted = 650))
+        assertTrue(ach25.size > ach0.size)
+        assertTrue(ach650.size > ach25.size)
+        assertTrue(ach650.any { it.target > 650 && !it.unlocked })
     }
 
     private fun kotlinx.coroutines.test.TestScope.waitUntil(condition: () -> Boolean) {

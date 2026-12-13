@@ -2,6 +2,7 @@ package com.arrowpuzzle.offline.ui.board
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -15,15 +16,16 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -40,7 +42,8 @@ import com.arrowpuzzle.offline.engine.Direction
 import com.arrowpuzzle.offline.engine.GridCell
 import com.arrowpuzzle.offline.engine.PuzzleLevel
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -84,58 +87,70 @@ fun PuzzleBoardCanvas(
         }
     }
 
-    // Maps exiting arrowId -> elapsed seconds driven directly by hardware VSync frame clock!
-    val exitingElapsedSec = remember(level.seed) { mutableStateMapOf<Int, Float>() }
-    // Maps exiting arrowId -> max cells required to completely exit screen (computed inside DrawScope)
-    val exitingMaxCells = remember(level.seed) { HashMap<Int, Float>() }
+    // Independent coroutine scope tied to PuzzleBoardCanvas lifetime so rapid multi-taps
+    // never cancel in-flight arrow glide animations and every arrow exits 100% cleanly!
+    val animScope = rememberCoroutineScope()
+    val exitingCellsTraveled = remember(level.seed) { mutableStateMapOf<Int, Float>() }
+    val activeExitJobs = remember(level.seed) { HashMap<Int, Job>() }
     var previousCleared by remember(level.seed) { mutableStateOf(clearedArrowIds) }
+
+    DisposableEffect(level.seed) {
+        onDispose {
+            activeExitJobs.values.forEach { it.cancel() }
+            activeExitJobs.clear()
+            exitingCellsTraveled.clear()
+        }
+    }
 
     LaunchedEffect(clearedArrowIds, level.seed) {
         val newlyCleared = clearedArrowIds - previousCleared
         val undone = previousCleared - clearedArrowIds
         for (id in undone) {
-            exitingElapsedSec.remove(id)
-            exitingMaxCells.remove(id)
+            activeExitJobs.remove(id)?.cancel()
+            exitingCellsTraveled.remove(id)
         }
+        val maxDim = max(level.mask.width, level.mask.height)
+        val speedCellsPerSec = when {
+            maxDim >= 22 -> 34f
+            maxDim >= 15 -> 29f
+            else -> 24f
+        }
+        // Generous off-screen margin so arrows glide past top/bottom/side screen edges on all aspect ratios
+        val extraOffscreenCells = maxDim * 0.85f + 7f
+
         for (id in newlyCleared) {
-            if (!exitingElapsedSec.containsKey(id)) {
-                exitingElapsedSec[id] = 0f
+            if (!activeExitJobs.containsKey(id)) {
+                val arrow = level.arrows.firstOrNull { it.id == id } ?: continue
+                val cellsToBoardEdge = when (arrow.direction) {
+                    Direction.UP -> arrow.head.row + 1f
+                    Direction.DOWN -> (level.mask.height - arrow.head.row).toFloat()
+                    Direction.LEFT -> arrow.head.col + 1f
+                    Direction.RIGHT -> (level.mask.width - arrow.head.col).toFloat()
+                }.coerceAtLeast(1f)
+                val totalCellsToExit = arrow.cells.size.toFloat() + cellsToBoardEdge + extraOffscreenCells
+                val durationMs = ((totalCellsToExit / speedCellsPerSec) * 1000f)
+                    .toInt()
+                    .coerceIn(220, 1600)
+
+                exitingCellsTraveled[id] = 0f
+                val job = animScope.launch {
+                    try {
+                        val anim = Animatable(0f)
+                        anim.animateTo(
+                            targetValue = totalCellsToExit,
+                            animationSpec = tween(durationMillis = durationMs, easing = LinearEasing)
+                        ) {
+                            exitingCellsTraveled[id] = value
+                        }
+                    } finally {
+                        exitingCellsTraveled.remove(id)
+                        activeExitJobs.remove(id)
+                    }
+                }
+                activeExitJobs[id] = job
             }
         }
         previousCleared = clearedArrowIds
-    }
-
-    // Continuous 60/120Hz VSync loop active ONLY while one or more arrows are gliding off-screen
-    val hasExitingArrows = exitingElapsedSec.isNotEmpty()
-    LaunchedEffect(hasExitingArrows, level.seed) {
-        if (!hasExitingArrows) return@LaunchedEffect
-        var lastNanos = withFrameNanos { it }
-        while (isActive && exitingElapsedSec.isNotEmpty()) {
-            val nowNanos = withFrameNanos { it }
-            val dt = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-            lastNanos = nowNanos
-
-            val maxDim = max(level.mask.width, level.mask.height)
-            // Silky uniform velocity matched to the reference video (~28-34 cells/sec depending on grid density)
-            val speedCellsPerSec = when {
-                maxDim >= 22 -> 34f
-                maxDim >= 15 -> 29f
-                else -> 23f
-            }
-
-            val ids = exitingElapsedSec.keys.toList()
-            for (id in ids) {
-                val curSec = (exitingElapsedSec[id] ?: 0f) + dt
-                val traveledCells = smoothVelocityCells(curSec, speedCellsPerSec)
-                val neededCells = exitingMaxCells[id] ?: 80f
-                if (traveledCells >= neededCells) {
-                    exitingElapsedSec.remove(id)
-                    exitingMaxCells.remove(id)
-                } else {
-                    exitingElapsedSec[id] = curSec
-                }
-            }
-        }
     }
 
     // Blocked collision lunge & blocker highlight
@@ -250,11 +265,6 @@ fun PuzzleBoardCanvas(
             maxDim >= 22 -> 0.78f
             maxDim >= 14 -> 0.85f
             else -> 0.96f
-        }
-        val speedCellsPerSec = when {
-            maxDim >= 22 -> 34f
-            maxDim >= 15 -> 29f
-            else -> 23f
         }
 
         val remainingArrows = level.arrows.filter { it.id !in clearedArrowIds }
@@ -382,8 +392,8 @@ fun PuzzleBoardCanvas(
                 )
             }
 
-            // 3. Buttery-Smooth Constant-Velocity VSync Exiting Arrows (1:1 Reference Glide!)
-            for ((arrowId, elapsedSec) in exitingElapsedSec) {
+            // 3. Buttery-Smooth Constant-Velocity Exiting Arrows (1:1 Reference Glide — Never Freezes!)
+            for ((arrowId, cellsTraveled) in exitingCellsTraveled) {
                 val arrow = level.arrows.firstOrNull { it.id == arrowId } ?: continue
                 val headPt = layout.centerOf(arrow.head)
                 val exitDistPx = exactExitDistanceToEdge(
@@ -393,15 +403,17 @@ fun PuzzleBoardCanvas(
                     canvasH = size.height,
                     cellSize = layout.cellSize
                 )
-                val trackPts = buildExtendedTrack(arrow, layout, extraDistance = exitDistPx + layout.cellSize * 2f)
-                val bodyLenPx = polylineLength(trackPts, arrow.cells.size)
-                val totalNeededPx = bodyLenPx + exitDistPx
-                exitingMaxCells[arrowId] = (totalNeededPx / layout.cellSize.coerceAtLeast(1f)) + 0.5f
+                val bodyLenPx = polylineLength(
+                    arrow.cells.map { layout.centerOf(it) },
+                    arrow.cells.size
+                )
+                val traveledPx = cellsTraveled * layout.cellSize
+                // Stop drawing as soon as the arrow's tail has cleared the screen edge
+                if (traveledPx >= bodyLenPx + exitDistPx) continue
 
-                val traveledPx = smoothVelocityCells(elapsedSec, speedCellsPerSec) * layout.cellSize
+                val trackPts = buildExtendedTrack(arrow, layout, extraDistance = exitDistPx + layout.cellSize * 3f)
                 val sliced = slicePolyline(trackPts, traveledPx, traveledPx + bodyLenPx)
                 if (sliced.size >= 2) {
-                    // Pure, razor-sharp sky-blue arrow gliding smoothly around every bend (zero blurry smear!)
                     drawSleekArrowPolyline(
                         points = sliced,
                         headDirection = arrow.direction,
@@ -413,22 +425,6 @@ fun PuzzleBoardCanvas(
                 }
             }
         }
-    }
-}
-
-/**
- * Integrates velocity with a tiny 35ms soft ease-in ramp into pure constant linear velocity,
- * giving instant tactile response on frame 1 and effortless uniform gliding across the entire path.
- */
-private fun smoothVelocityCells(elapsedSec: Float, speedCellsPerSec: Float): Float {
-    val ramp = 0.035f
-    return if (elapsedSec <= ramp) {
-        // Quadratic soft-start over the first 35ms (v goes smoothly from 0.45*V to V)
-        val u = elapsedSec / ramp
-        speedCellsPerSec * elapsedSec * (0.45f + 0.55f * 0.5f * u)
-    } else {
-        val rampCells = speedCellsPerSec * ramp * (0.45f + 0.275f)
-        rampCells + speedCellsPerSec * (elapsedSec - ramp)
     }
 }
 

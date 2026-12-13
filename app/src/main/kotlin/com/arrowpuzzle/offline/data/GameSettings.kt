@@ -28,10 +28,14 @@ data class UserSettings(
     val vibrationEnabled: Boolean = true,
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
     val language: AppLanguage = AppLanguage.ENGLISH,
-    val hintsAvailable: Int = 3,
+    val hintsAvailable: Int = DEFAULT_HINTS_PER_LEVEL,
     val highestUnlockedLevel: Int = 1,
     val hasSeenTutorial: Boolean = false
-)
+) {
+    companion object {
+        const val DEFAULT_HINTS_PER_LEVEL = 5
+    }
+}
 
 data class LevelRecord(
     val levelNumber: Int,

@@ -168,9 +168,9 @@ fun HintScreen(
                             )
                             Text(
                                 text = if (canApply) {
-                                    "Using a hint reveals one unblocked arrow that can be cleared immediately. Hints work 100% offline and recharge after every completed level."
+                                    "Using a hint highlights one unblocked arrow that can be cleared immediately. You get 5 hints on every level and on every retry."
                                 } else {
-                                    "Complete a level to recharge your offline hints automatically!"
+                                    "All 5 hints used on this attempt — advance to the next level or retry to refill all 5 hints!"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.secondaryText,

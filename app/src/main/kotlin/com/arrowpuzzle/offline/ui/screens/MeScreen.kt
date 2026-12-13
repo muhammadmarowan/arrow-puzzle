@@ -195,7 +195,7 @@ fun MeScreen(
                 }
             }
 
-            // 2. Settings & Check for Updates Card
+            // 2. Settings & Level Selection Card (Level Selection directly below Settings)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -211,6 +211,23 @@ fun MeScreen(
                     )
                     MenuDivider()
                     SquircleMenuRow(
+                        iconBg = Color(0xFF6366F1),
+                        icon = Icons.Rounded.GridView,
+                        title = strings.levelSelection,
+                        onClick = onOpenLevels
+                    )
+                }
+            }
+
+            // 3. Check for Updates (directly above Help), Help, and About Game Card
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = colors.cardSurface,
+                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.7f))
+            ) {
+                Column {
+                    SquircleMenuRow(
                         iconBg = Color(0xFF10B981),
                         icon = Icons.Rounded.SystemUpdate,
                         title = "Check for Updates",
@@ -224,23 +241,6 @@ fun MeScreen(
                                 }
                             }
                         }
-                    )
-                }
-            }
-
-            // 3. Levels, Help, and About Game Card
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = colors.cardSurface,
-                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.7f))
-            ) {
-                Column {
-                    SquircleMenuRow(
-                        iconBg = Color(0xFF6366F1),
-                        icon = Icons.Rounded.GridView,
-                        title = strings.levelSelection,
-                        onClick = onOpenLevels
                     )
                     MenuDivider()
                     SquircleMenuRow(

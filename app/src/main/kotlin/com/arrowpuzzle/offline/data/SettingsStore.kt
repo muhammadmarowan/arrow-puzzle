@@ -34,7 +34,7 @@ class SettingsStore(private val context: Context) {
             vibrationEnabled = prefs[Keys.VIBRATION] ?: true,
             themeMode = AppThemeMode.fromId(prefs[Keys.THEME]),
             language = AppLanguage.fromCode(prefs[Keys.LANGUAGE]),
-            hintsAvailable = prefs[Keys.HINTS] ?: 3,
+            hintsAvailable = prefs[Keys.HINTS] ?: UserSettings.DEFAULT_HINTS_PER_LEVEL,
             highestUnlockedLevel = (prefs[Keys.HIGHEST_LEVEL] ?: 1).coerceAtLeast(1),
             hasSeenTutorial = prefs[Keys.SEEN_TUTORIAL] ?: false
         )
@@ -70,6 +70,7 @@ class SettingsStore(private val context: Context) {
     suspend fun resetLevelProgressionToStart() {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.HIGHEST_LEVEL] = 1
+            prefs[Keys.HINTS] = UserSettings.DEFAULT_HINTS_PER_LEVEL
         }
     }
 

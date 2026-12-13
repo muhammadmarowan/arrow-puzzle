@@ -1,6 +1,12 @@
 package com.arrowpuzzle.offline.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -49,6 +55,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -62,6 +70,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Daily Challenges Screen matching Screenshot 2 (1:1 Reference Rules & Progress Ring):
@@ -490,69 +500,281 @@ private fun TrophyHeaderCanvas(
     earned: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val infinite = rememberInfiniteTransition(label = "dailyTrophyAndBg")
+
+    // 1. Background animations: rotating volumetric sunbeams, pulsing aura & rising bokeh/stardust
+    val rayRotation by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 24000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "bgRayRotation"
+    )
+    val auraPulse by infinite.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.14f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bgAuraPulse"
+    )
+    val particlePhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "bgParticlePhase"
+    )
+
+    // 2. 3D Trophy animations: floating levitation, gentle tilt, sweeping metallic shine & twinkling stars
+    val trophyBob by infinite.animateFloat(
+        initialValue = -7.5f,
+        targetValue = 7.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "trophyBob"
+    )
+    val trophyTilt by infinite.animateFloat(
+        initialValue = -1.8f,
+        targetValue = 1.8f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "trophyTilt"
+    )
+    val shineSweep by infinite.animateFloat(
+        initialValue = -1.35f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "trophyShineSweep"
+    )
+    val starTwinkle by infinite.animateFloat(
+        initialValue = 0.30f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 950, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "trophyStarTwinkle"
+    )
+
     Canvas(modifier = modifier) {
         val cx = size.width * 0.5f
         val cy = size.height * 0.54f
 
-        drawCircle(Color.White.copy(alpha = 0.14f), radius = 44f, center = Offset(cx - 110f, cy - 55f))
-        drawCircle(Color.White.copy(alpha = 0.10f), radius = 64f, center = Offset(cx + 125f, cy + 35f))
-        drawCircle(Color.White.copy(alpha = 0.18f), radius = 14f, center = Offset(cx - 135f, cy + 48f))
-        drawCircle(Color.White.copy(alpha = 0.16f), radius = 28f, center = Offset(cx + 85f, cy - 65f))
+        // --- A. ANIMATED ROYAL-SKY BACKGROUND ---
+        // Breathing luminous radial aura behind the trophy
+        val auraRadius = 185f * auraPulse
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    if (earned) Color(0x55FFF099) else Color(0x50B3E5FF),
+                    Color(0x1CE0F4FF),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy - 12f),
+                radius = auraRadius
+            ),
+            radius = auraRadius,
+            center = Offset(cx, cy - 12f)
+        )
 
-        val metalLight = if (earned) Color(0xFFFFE082) else Color(0xFF5A9BFF)
-        val metalMid = if (earned) Color(0xFFF59E0B) else Color(0xFF163C66)
+        // Soft rotating volumetric light rays emanating from behind the cup
+        val beamCount = 10
+        val beamLen = size.maxDimension * 0.72f
+        rotate(degrees = rayRotation, pivot = Offset(cx, cy - 14f)) {
+            for (i in 0 until beamCount) {
+                val baseDeg = i * (360f / beamCount)
+                val halfSpreadRad = Math.toRadians(9.5)
+                val a1 = Math.toRadians(baseDeg.toDouble()) - halfSpreadRad
+                val a2 = Math.toRadians(baseDeg.toDouble()) + halfSpreadRad
+                val beamPath = Path().apply {
+                    moveTo(cx, cy - 14f)
+                    lineTo(cx + (beamLen * cos(a1)).toFloat(), (cy - 14f) + (beamLen * sin(a1)).toFloat())
+                    lineTo(cx + (beamLen * cos(a2)).toFloat(), (cy - 14f) + (beamLen * sin(a2)).toFloat())
+                    close()
+                }
+                drawPath(
+                    path = beamPath,
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.14f),
+                            Color.White.copy(alpha = 0.04f),
+                            Color.Transparent
+                        ),
+                        center = Offset(cx, cy - 14f),
+                        radius = beamLen * 0.78f
+                    )
+                )
+            }
+        }
+
+        // Animated drifting bokeh orbs & rising stardust particles
+        val bokehSeeds = listOf(
+            Triple(-0.34f, 0.05f, 40f),
+            Triple(0.36f, 0.35f, 56f),
+            Triple(-0.40f, 0.58f, 16f),
+            Triple(0.27f, 0.75f, 26f),
+            Triple(-0.22f, 0.82f, 22f),
+            Triple(0.18f, 0.18f, 14f),
+            Triple(-0.14f, 0.44f, 11f),
+            Triple(0.42f, 0.62f, 13f)
+        )
+        bokehSeeds.forEachIndexed { idx, (relX, phaseOffset, rad) ->
+            val p = (particlePhase + phaseOffset) % 1f
+            val y = size.height * (1.08f - p * 1.16f)
+            val sway = sin((p * Math.PI * 2.0) + idx) .toFloat() * 16f
+            val x = cx + size.width * relX + sway
+            val edgeFade = sin(p * Math.PI).toFloat().coerceIn(0f, 1f)
+            drawCircle(
+                color = Color.White.copy(alpha = (if (rad > 28f) 0.12f else 0.22f) * edgeFade),
+                radius = rad,
+                center = Offset(x, y)
+            )
+        }
+
+        // --- B. ANIMATED 3D METALLIC TROPHY ---
+        // Inverse-scaled pedestal shadow reacts realistically to levitation height
+        val liftNorm = ((7.5f - trophyBob) / 15f).coerceIn(0f, 1f) // 1f when highest, 0f when lowest
+        val shadowW = 148f * (1.04f - 0.18f * liftNorm)
+        val shadowH = 16f * (1.04f - 0.16f * liftNorm)
+        val shadowAlpha = 0.25f - 0.10f * liftNorm
+        drawOval(
+            color = Color.Black.copy(alpha = shadowAlpha),
+            topLeft = Offset(cx - shadowW * 0.5f, cy + 95f),
+            size = Size(shadowW, shadowH)
+        )
+
+        val metalHighlight = if (earned) Color(0xFFFFF3B0) else Color(0xFF96CAFF)
+        val metalLight = if (earned) Color(0xFFFFD54F) else Color(0xFF4C95FF)
+        val metalMid = if (earned) Color(0xFFF59E0B) else Color(0xFF163E6C)
         val metalDark = if (earned) Color(0xFFB45309) else Color(0xFF071A30)
 
+        // Sweeping specular gradient across the metallic surface
+        val shineCenter = cx + shineSweep * 78f
         val cupBrush = Brush.horizontalGradient(
-            colors = listOf(metalDark, metalLight, metalMid, metalDark),
-            startX = cx - 75f,
-            endX = cx + 75f
+            0.0f to metalDark,
+            ((shineCenter - 36f - (cx - 82f)) / 164f).coerceIn(0.08f, 0.45f) to metalMid,
+            ((shineCenter - (cx - 82f)) / 164f).coerceIn(0.22f, 0.78f) to metalHighlight,
+            ((shineCenter + 32f - (cx - 82f)) / 164f).coerceIn(0.55f, 0.92f) to metalLight,
+            1.0f to metalDark,
+            startX = cx - 82f,
+            endX = cx + 82f
         )
 
-        drawOval(
-            color = Color.Black.copy(alpha = 0.22f),
-            topLeft = Offset(cx - 72f, cy + 92f),
-            size = Size(144f, 16f)
-        )
+        withTransform({
+            translate(left = 0f, top = trophyBob)
+            rotate(degrees = trophyTilt, pivot = Offset(cx, cy + 16f))
+        }) {
+            val leftHandle = Path().apply {
+                moveTo(cx - 64f, cy - 58f)
+                cubicTo(cx - 110f, cy - 62f, cx - 102f, cy - 2f, cx - 52f, cy + 4f)
+            }
+            val rightHandle = Path().apply {
+                moveTo(cx + 64f, cy - 58f)
+                cubicTo(cx + 110f, cy - 62f, cx + 102f, cy - 2f, cx + 52f, cy + 4f)
+            }
+            drawPath(leftHandle, brush = cupBrush, style = Stroke(width = 8.5f, cap = StrokeCap.Round))
+            drawPath(rightHandle, brush = cupBrush, style = Stroke(width = 8.5f, cap = StrokeCap.Round))
 
-        val leftHandle = Path().apply {
-            moveTo(cx - 64f, cy - 58f)
-            cubicTo(cx - 110f, cy - 62f, cx - 102f, cy - 2f, cx - 52f, cy + 4f)
+            val bowl = Path().apply {
+                moveTo(cx - 68f, cy - 64f)
+                lineTo(cx + 68f, cy - 64f)
+                cubicTo(cx + 64f, cy - 6f, cx + 32f, cy + 16f, cx, cy + 18f)
+                cubicTo(cx - 32f, cy + 16f, cx - 64f, cy - 6f, cx - 68f, cy - 64f)
+                close()
+            }
+            drawPath(bowl, brush = cupBrush)
+
+            // Crisp rim highlight lip along top of trophy cup
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.15f),
+                        Color.White.copy(alpha = 0.72f),
+                        Color.White.copy(alpha = 0.18f)
+                    ),
+                    startX = cx - 66f,
+                    endX = cx + 66f
+                ),
+                start = Offset(cx - 65f, cy - 63f),
+                end = Offset(cx + 65f, cy - 63f),
+                strokeWidth = 3.2f,
+                cap = StrokeCap.Round
+            )
+
+            // Stem collar + stem
+            drawRoundRect(
+                brush = cupBrush,
+                topLeft = Offset(cx - 12f, cy + 16f),
+                size = Size(24f, 44f),
+                cornerRadius = CornerRadius(6f, 6f)
+            )
+            drawRoundRect(
+                color = metalHighlight.copy(alpha = 0.45f),
+                topLeft = Offset(cx - 17f, cy + 20f),
+                size = Size(34f, 6.5f),
+                cornerRadius = CornerRadius(4f, 4f)
+            )
+
+            // Stepped pedestal base
+            drawRoundRect(
+                brush = cupBrush,
+                topLeft = Offset(cx - 42f, cy + 56f),
+                size = Size(84f, 26f),
+                cornerRadius = CornerRadius(6f, 6f)
+            )
+            drawRoundRect(
+                color = metalDark,
+                topLeft = Offset(cx - 54f, cy + 80f),
+                size = Size(108f, 16f),
+                cornerRadius = CornerRadius(8f, 8f)
+            )
+
+            // Twinkling 4-point star gleams on the trophy rim & upper cup
+            drawTwinkleGleam(
+                center = Offset(cx - 46f, cy - 56f),
+                radius = 12f * starTwinkle,
+                alpha = starTwinkle
+            )
+            val secondaryTwinkle = (1.3f - starTwinkle).coerceIn(0.25f, 1f)
+            drawTwinkleGleam(
+                center = Offset(cx + 52f, cy - 36f),
+                radius = 9.5f * secondaryTwinkle,
+                alpha = secondaryTwinkle * 0.9f
+            )
         }
-        val rightHandle = Path().apply {
-            moveTo(cx + 64f, cy - 58f)
-            cubicTo(cx + 110f, cy - 62f, cx + 102f, cy - 2f, cx + 52f, cy + 4f)
-        }
-        drawPath(leftHandle, brush = cupBrush, style = Stroke(width = 8f, cap = StrokeCap.Round))
-        drawPath(rightHandle, brush = cupBrush, style = Stroke(width = 8f, cap = StrokeCap.Round))
-
-        val bowl = Path().apply {
-            moveTo(cx - 68f, cy - 64f)
-            lineTo(cx + 68f, cy - 64f)
-            cubicTo(cx + 64f, cy - 6f, cx + 32f, cy + 16f, cx, cy + 18f)
-            cubicTo(cx - 32f, cy + 16f, cx - 64f, cy - 6f, cx - 68f, cy - 64f)
-            close()
-        }
-        drawPath(bowl, brush = cupBrush)
-
-        drawRoundRect(
-            brush = cupBrush,
-            topLeft = Offset(cx - 12f, cy + 16f),
-            size = Size(24f, 44f),
-            cornerRadius = CornerRadius(6f, 6f)
-        )
-
-        drawRoundRect(
-            brush = cupBrush,
-            topLeft = Offset(cx - 42f, cy + 56f),
-            size = Size(84f, 26f),
-            cornerRadius = CornerRadius(6f, 6f)
-        )
-        drawRoundRect(
-            color = metalDark,
-            topLeft = Offset(cx - 54f, cy + 80f),
-            size = Size(108f, 16f),
-            cornerRadius = CornerRadius(8f, 8f)
-        )
     }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTwinkleGleam(
+    center: Offset,
+    radius: Float,
+    alpha: Float
+) {
+    if (radius <= 1f) return
+    val inner = radius * 0.22f
+    val gleam = Path().apply {
+        moveTo(center.x, center.y - radius)
+        lineTo(center.x + inner, center.y - inner)
+        lineTo(center.x + radius, center.y)
+        lineTo(center.x + inner, center.y + inner)
+        lineTo(center.x, center.y + radius)
+        lineTo(center.x - inner, center.y + inner)
+        lineTo(center.x - radius, center.y)
+        lineTo(center.x - inner, center.y - inner)
+        close()
+    }
+    drawPath(gleam, color = Color.White.copy(alpha = alpha.coerceIn(0f, 1f)))
 }

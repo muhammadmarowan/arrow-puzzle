@@ -83,172 +83,234 @@ internal data class AchievementDef(
     val ratio: Float get() = (progress.toFloat() / target.toFloat()).coerceIn(0f, 1f)
 }
 
-internal fun buildAchievementsCatalog(stats: OverallStats): List<AchievementDef> = listOf(
-    AchievementDef(
-        title = "First Clear",
-        tierBadge = "BRONZE",
-        description = "Solve your very first puzzle level",
-        progress = stats.levelsCompleted,
-        target = 1,
-        icon = Icons.Rounded.Bolt,
-        accent = Color(0xFF3B82F6)
-    ),
-    AchievementDef(
-        title = "Quick Study",
-        tierBadge = "BRONZE",
-        description = "Complete 5 arrow labyrinths",
-        progress = stats.levelsCompleted,
-        target = 5,
-        icon = Icons.Rounded.Explore,
-        accent = Color(0xFF06B6D4)
-    ),
-    AchievementDef(
-        title = "Pathfinder",
-        tierBadge = "SILVER",
-        description = "Solve 10 procedural boards",
-        progress = stats.levelsCompleted,
-        target = 10,
-        icon = Icons.Rounded.Extension,
-        accent = Color(0xFF10B981)
-    ),
-    AchievementDef(
-        title = "Architect",
-        tierBadge = "SILVER",
-        description = "Conquer 25 sculpted shapes",
-        progress = stats.levelsCompleted,
-        target = 25,
-        icon = Icons.Rounded.AutoAwesome,
-        accent = Color(0xFF8B5CF6)
-    ),
-    AchievementDef(
-        title = "Tactician",
-        tierBadge = "GOLD",
-        description = "Solve 50 unlimited levels",
-        progress = stats.levelsCompleted,
-        target = 50,
-        icon = Icons.Rounded.Psychology,
-        accent = Color(0xFFF59E0B)
-    ),
-    AchievementDef(
-        title = "Century Club",
-        tierBadge = "GOLD",
-        description = "Reach 100 completed levels",
-        progress = stats.levelsCompleted,
-        target = 100,
-        icon = Icons.Rounded.MilitaryTech,
-        accent = Color(0xFFEC4899)
-    ),
-    AchievementDef(
-        title = "Grandmaster",
-        tierBadge = "PLATINUM",
-        description = "Complete 250 puzzle boards",
-        progress = stats.levelsCompleted,
-        target = 250,
-        icon = Icons.Rounded.WorkspacePremium,
-        accent = Color(0xFF6366F1)
-    ),
-    AchievementDef(
-        title = "Immortal",
-        tierBadge = "DIAMOND",
-        description = "Conquer 500 unlimited levels",
-        progress = stats.levelsCompleted,
-        target = 500,
-        icon = Icons.Rounded.Diamond,
-        accent = Color(0xFF0EA5E9)
-    ),
-    AchievementDef(
-        title = "Rising Star",
-        tierBadge = "BRONZE",
-        description = "Earn 15 stars across levels",
-        progress = stats.totalStars,
-        target = 15,
-        icon = Icons.Rounded.Grade,
-        accent = Color(0xFFFBBF24)
-    ),
-    AchievementDef(
-        title = "Star Collector",
-        tierBadge = "SILVER",
-        description = "Earn 45 stars across levels",
-        progress = stats.totalStars,
-        target = 45,
-        icon = Icons.Rounded.Star,
-        accent = Color(0xFFEAB308)
-    ),
-    AchievementDef(
-        title = "Constellation",
-        tierBadge = "GOLD",
-        description = "Collect 120 mastery stars",
-        progress = stats.totalStars,
-        target = 120,
-        icon = Icons.Rounded.Flare,
-        accent = Color(0xFFF97316)
-    ),
-    AchievementDef(
-        title = "Supernova",
-        tierBadge = "DIAMOND",
-        description = "Amass 300 stars overall",
-        progress = stats.totalStars,
-        target = 300,
-        icon = Icons.Rounded.RocketLaunch,
-        accent = Color(0xFFEF4444)
-    ),
-    AchievementDef(
-        title = "Daily Spark",
-        tierBadge = "BRONZE",
-        description = "Win your first Daily Puzzle",
-        progress = stats.dailyStreak,
-        target = 1,
-        icon = Icons.Rounded.CalendarMonth,
-        accent = Color(0xFF14B8A6)
-    ),
-    AchievementDef(
-        title = "Daily Streak",
-        tierBadge = "SILVER",
-        description = "Reach a 3-day Daily streak",
-        progress = stats.dailyStreak,
-        target = 3,
-        icon = Icons.Rounded.LocalFireDepartment,
-        accent = Color(0xFFF43F5E)
-    ),
-    AchievementDef(
-        title = "Weekly Champ",
-        tierBadge = "GOLD",
-        description = "Reach a 7-day Daily streak",
-        progress = stats.dailyStreak,
-        target = 7,
-        icon = Icons.Rounded.Whatshot,
-        accent = Color(0xFFE11D48)
-    ),
-    AchievementDef(
-        title = "Daily Legend",
-        tierBadge = "PLATINUM",
-        description = "Reach a 14-day Daily streak",
-        progress = stats.dailyStreak,
-        target = 14,
-        icon = Icons.Rounded.Verified,
-        accent = Color(0xFFA855F7)
-    ),
-    AchievementDef(
-        title = "High Roller",
-        tierBadge = "PLATINUM",
-        description = "Score 2,500+ in one puzzle",
-        progress = stats.bestScore,
-        target = 2500,
-        icon = Icons.Rounded.EmojiEvents,
-        accent = Color(0xFFD97706)
-    ),
-    AchievementDef(
-        title = "Explorer",
-        tierBadge = "GOLD",
-        description = "Play 75 puzzle sessions",
-        progress = stats.puzzlesPlayed,
-        target = 75,
-        icon = Icons.Rounded.Shield,
-        accent = Color(0xFF2563EB)
+internal fun buildAchievementsCatalog(stats: OverallStats): List<AchievementDef> {
+    val list = ArrayList<AchievementDef>(32)
+
+    // 1. Auto-Expanding Level Progression Achievements:
+    // Shows all unlocked level milestones PLUS the next 4 upcoming level milestones automatically,
+    // generating new milestones indefinitely as the player advances through unlimited levels!
+    val baseLevelSteps = listOf(1, 3, 5, 10, 15, 20, 30, 40, 50, 65, 80, 100, 125, 150, 175, 200, 250, 300, 400, 500)
+    val levelIcons = listOf(
+        Icons.Rounded.Bolt,
+        Icons.Rounded.Explore,
+        Icons.Rounded.Extension,
+        Icons.Rounded.AutoAwesome,
+        Icons.Rounded.Psychology,
+        Icons.Rounded.MilitaryTech,
+        Icons.Rounded.WorkspacePremium,
+        Icons.Rounded.Diamond,
+        Icons.Rounded.RocketLaunch,
+        Icons.Rounded.Shield
     )
-)
+    val levelAccents = listOf(
+        Color(0xFF3B82F6),
+        Color(0xFF06B6D4),
+        Color(0xFF10B981),
+        Color(0xFF8B5CF6),
+        Color(0xFFF59E0B),
+        Color(0xFFEC4899),
+        Color(0xFF6366F1),
+        Color(0xFF0EA5E9),
+        Color(0xFFF97316),
+        Color(0xFF14B8A6)
+    )
+
+    fun levelTitleFor(target: Int, idx: Int): String = when (target) {
+        1 -> "First Clear"
+        3 -> "Triple Clear"
+        5 -> "Quick Study"
+        10 -> "Pathfinder"
+        15 -> "Maze Voyager"
+        20 -> "Shape Sculptor"
+        30 -> "Logic Artisan"
+        40 -> "Grid Tactician"
+        50 -> "Half-Century"
+        65 -> "Labyrinth Ace"
+        80 -> "Master Weaver"
+        100 -> "Century Club"
+        125 -> "Apex Solver"
+        150 -> "Vanguard"
+        175 -> "Virtuoso"
+        200 -> "Bicentennial"
+        250 -> "Grandmaster"
+        300 -> "Spartan Mind"
+        400 -> " Overlord"
+        500 -> "Immortal"
+        else -> {
+            val titles = listOf("Titan", " Sovereign", "Oracle", "Ascendant", "Mythic Sage", "Infinity Lord")
+            "${titles[idx % titles.size]} $target"
+        }
+    }.trim()
+
+    fun tierForLevel(target: Int): String = when {
+        target <= 5 -> "BRONZE"
+        target <= 20 -> "SILVER"
+        target <= 80 -> "GOLD"
+        target <= 200 -> "PLATINUM"
+        target <= 500 -> "DIAMOND"
+        else -> "MYTHIC"
+    }
+
+    val dynamicLevelTargets = ArrayList<Int>()
+    var upcomingLevelsAdded = 0
+    var idx = 0
+    var nextCustomTarget = 600
+    while (upcomingLevelsAdded < 4) {
+        val target = if (idx < baseLevelSteps.size) {
+            baseLevelSteps[idx]
+        } else {
+            val t = nextCustomTarget
+            nextCustomTarget += if (t < 1000) 100 else 250
+            t
+        }
+        dynamicLevelTargets.add(target)
+        if (stats.levelsCompleted < target) {
+            upcomingLevelsAdded++
+        }
+        idx++
+    }
+
+    dynamicLevelTargets.forEachIndexed { i, target ->
+        list.add(
+            AchievementDef(
+                title = levelTitleFor(target, i),
+                tierBadge = tierForLevel(target),
+                description = if (target == 1) {
+                    "Solve your very first puzzle level"
+                } else {
+                    "Complete $target procedural arrow levels"
+                },
+                progress = stats.levelsCompleted,
+                target = target,
+                icon = levelIcons[i % levelIcons.size],
+                accent = levelAccents[i % levelAccents.size]
+            )
+        )
+    }
+
+    // 2. Auto-Expanding Star Mastery Achievements (all unlocked + next 2 upcoming)
+    val baseStarSteps = listOf(10, 25, 50, 100, 175, 300, 500, 750, 1000)
+    var upcomingStars = 0
+    var sIdx = 0
+    var extraStarTarget = 1500
+    while (upcomingStars < 2) {
+        val target = if (sIdx < baseStarSteps.size) {
+            baseStarSteps[sIdx]
+        } else {
+            val t = extraStarTarget
+            extraStarTarget += 500
+            t
+        }
+        val starTitle = when (target) {
+            10 -> "Rising Star"
+            25 -> "Star Gatherer"
+            50 -> "Star Collector"
+            100 -> "Constellation"
+            175 -> "Astral Crown"
+            300 -> "Supernova"
+            500 -> "Nebula Monarch"
+            else -> "Galactic $target★"
+        }
+        val starTier = when {
+            target <= 10 -> "BRONZE"
+            target <= 50 -> "SILVER"
+            target <= 175 -> "GOLD"
+            target <= 300 -> "PLATINUM"
+            target <= 750 -> "DIAMOND"
+            else -> "MYTHIC"
+        }
+        list.add(
+            AchievementDef(
+                title = starTitle,
+                tierBadge = starTier,
+                description = "Earn $target mastery stars across levels",
+                progress = stats.totalStars,
+                target = target,
+                icon = if (sIdx % 2 == 0) Icons.Rounded.Grade else Icons.Rounded.Flare,
+                accent = if (sIdx % 2 == 0) Color(0xFFFBBF24) else Color(0xFFF97316)
+            )
+        )
+        if (stats.totalStars < target) upcomingStars++
+        sIdx++
+    }
+
+    // 3. Auto-Expanding Daily Challenge Streak Achievements (all unlocked + next 2 upcoming)
+    val baseStreakSteps = listOf(1, 3, 7, 14, 30, 60, 100)
+    var upcomingStreaks = 0
+    var dIdx = 0
+    var extraStreak = 150
+    while (upcomingStreaks < 2) {
+        val target = if (dIdx < baseStreakSteps.size) {
+            baseStreakSteps[dIdx]
+        } else {
+            val t = extraStreak
+            extraStreak += 50
+            t
+        }
+        val streakTitle = when (target) {
+            1 -> "Daily Spark"
+            3 -> "Daily Streak"
+            7 -> "Weekly Champ"
+            14 -> "Fortnight Ace"
+            30 -> "Monthly Legend"
+            else -> "${target}-Day Unbroken"
+        }
+        val streakTier = when {
+            target <= 1 -> "BRONZE"
+            target <= 3 -> "SILVER"
+            target <= 7 -> "GOLD"
+            target <= 14 -> "PLATINUM"
+            target <= 30 -> "DIAMOND"
+            else -> "MYTHIC"
+        }
+        list.add(
+            AchievementDef(
+                title = streakTitle,
+                tierBadge = streakTier,
+                description = if (target == 1) "Win your first Daily Challenge" else "Reach a $target-day Daily streak",
+                progress = stats.dailyStreak,
+                target = target,
+                icon = when {
+                    target == 1 -> Icons.Rounded.CalendarMonth
+                    dIdx % 2 == 1 -> Icons.Rounded.LocalFireDepartment
+                    else -> Icons.Rounded.Whatshot
+                },
+                accent = if (target == 1) Color(0xFF14B8A6) else Color(0xFFE11D48)
+            )
+        )
+        if (stats.dailyStreak < target) upcomingStreaks++
+        dIdx++
+    }
+
+    // 4. Score & Session Mastery Milestones (keeps grid balanced)
+    list.add(
+        AchievementDef(
+            title = "High Roller",
+            tierBadge = "GOLD",
+            description = "Score 1,500+ points in one puzzle",
+            progress = stats.bestScore,
+            target = 1500,
+            icon = Icons.Rounded.EmojiEvents,
+            accent = Color(0xFFD97706)
+        )
+    )
+    list.add(
+        AchievementDef(
+            title = "Dedicated Mind",
+            tierBadge = "PLATINUM",
+            description = "Play ${maxOf(50, ((stats.puzzlesPlayed / 50) + 1) * 50)} puzzle sessions",
+            progress = stats.puzzlesPlayed,
+            target = maxOf(50, ((stats.puzzlesPlayed / 50) + 1) * 50),
+            icon = Icons.Rounded.Verified,
+            accent = Color(0xFFA855F7)
+        )
+    )
+
+    return list
+}
 
 private fun rankTitleForUnlocked(unlocked: Int): String = when {
+    unlocked >= 24 -> "Mythic Sovereign"
     unlocked >= 16 -> "Immortal Legend"
     unlocked >= 12 -> "Grand Architect"
     unlocked >= 8 -> "Labyrinth Master"
@@ -415,7 +477,7 @@ fun StatisticsScreen(
                     )
 
                     Text(
-                        text = "Keep clearing labyrinths to unlock higher tiers",
+                        text = "New milestones unlock automatically as you advance",
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
                         color = Color.White.copy(alpha = 0.78f)
                     )
@@ -615,6 +677,7 @@ private fun TrophyMedalCard(
         "SILVER" -> Color(0xFF64748B)
         "GOLD" -> Color(0xFFEAB308)
         "PLATINUM" -> Color(0xFF6366F1)
+        "MYTHIC" -> Color(0xFFEC4899)
         else -> Color(0xFF0EA5E9) // DIAMOND
     }
 

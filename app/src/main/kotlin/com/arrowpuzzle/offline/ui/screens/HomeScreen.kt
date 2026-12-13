@@ -129,17 +129,6 @@ fun HomeScreen(
                     }
                 )
 
-                // 2. Clean Centered "Arrow Puzzle" Title
-                Text(
-                    text = strings.appTitle,
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    color = if (colors.isDark) Color(0xFFF2F7FF) else Color(0xFF283A52)
-                )
-
                 // 3. Bottom Action Stack: "Continue Game / Level N" + "Restart Game"
                 Column(
                     modifier = Modifier.fillMaxWidth(),

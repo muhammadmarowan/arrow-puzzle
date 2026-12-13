@@ -32,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,15 +64,17 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * Screen 8: Daily Challenges Tab matching the reference video:
- * - Glowing royal-to-sky blue banner with 3D metallic Trophy Cup illustration & month arrows
- * - Full interactive monthly calendar grid (S M T W T F S) where any day up to today can be tapped
- * - Completed star counter (e.g. ★ 0/31)
- * - Vibrant blue "Play" pill button + Bottom 3-tab navigation bar
+ * Daily Challenges Screen matching Screenshot 2 (1:1 Reference Rules & Progress Ring):
+ * - Today-Only Play Rule: Each day's Daily Challenge can ONLY be played on that exact calendar day.
+ *   Past missed days and future days are not playable; earned stars on past completed days remain visible.
+ * - Live Partial Progress Ring: If the player partially clears today's Daily puzzle and exits,
+ *   today's blue calendar circle displays a concentric circular progress arc showing exact completion!
+ * - Clean single-line "Play" blue pill CTA at bottom.
  */
 @Composable
 fun DailyChallengeScreen(
     dailyRecords: Map<Long, DailyRecord>,
+    todayDailyProgress: Float = 0f,
     onPlayDate: (Long) -> Unit,
     onSelectBottomTab: (MainBottomTab) -> Unit
 ) {
@@ -81,24 +82,10 @@ fun DailyChallengeScreen(
     val strings = LocalAppStrings.current
 
     val today = remember { LocalDate.now() }
-    var displayedMonth by remember { mutableStateOf(YearMonth.from(today)) }
-    var selectedDate by remember { mutableStateOf(today) }
-
-    // If the currently selected day is completed, automatically highlight the latest unsolved day in this month (if any)
-    LaunchedEffect(dailyRecords, displayedMonth) {
-        if (dailyRecords[selectedDate.toEpochDay()]?.completed == true) {
-            val maxDay = if (displayedMonth == YearMonth.from(today)) today.dayOfMonth else displayedMonth.lengthOfMonth()
-            val nextUnsolved = (maxDay downTo 1)
-                .map { displayedMonth.atDay(it) }
-                .firstOrNull { dailyRecords[it.toEpochDay()]?.completed != true }
-            if (nextUnsolved != null) {
-                selectedDate = nextUnsolved
-            }
-        }
-    }
+    val todayMonth = remember(today) { YearMonth.from(today) }
+    var displayedMonth by remember { mutableStateOf(todayMonth) }
 
     val daysInMonth = displayedMonth.lengthOfMonth()
-    // Sunday = 0 .. Saturday = 6 matching the video's S M T W T F S columns
     val firstDayOffset = displayedMonth.atDay(1).dayOfWeek.value % 7
     val completedInMonth = remember(dailyRecords, displayedMonth) {
         (1..daysInMonth).count { day ->
@@ -111,6 +98,9 @@ fun DailyChallengeScreen(
         val mName = displayedMonth.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
         "$mName ${displayedMonth.year}"
     }
+
+    val isTodayMonth = displayedMonth == todayMonth
+    val todaySolved = dailyRecords[today.toEpochDay()]?.completed == true
 
     Column(
         modifier = Modifier
@@ -139,7 +129,6 @@ fun DailyChallengeScreen(
                         )
                     )
             ) {
-                // Bokeh light particles + Gleaming Metallic Trophy Cup
                 TrophyHeaderCanvas(
                     earned = completedInMonth >= daysInMonth,
                     modifier = Modifier.fillMaxSize()
@@ -168,9 +157,6 @@ fun DailyChallengeScreen(
                     ) {
                         IconButton(onClick = {
                             displayedMonth = displayedMonth.minusMonths(1)
-                            val targetDay = minOf(selectedDate.dayOfMonth, displayedMonth.lengthOfMonth())
-                            val candidate = displayedMonth.atDay(targetDay)
-                            selectedDate = if (candidate.isAfter(today)) today else candidate
                         }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
@@ -180,12 +166,9 @@ fun DailyChallengeScreen(
                             )
                         }
 
-                        if (displayedMonth.isBefore(YearMonth.from(today))) {
+                        if (displayedMonth.isBefore(todayMonth)) {
                             IconButton(onClick = {
                                 displayedMonth = displayedMonth.plusMonths(1)
-                                val targetDay = minOf(selectedDate.dayOfMonth, displayedMonth.lengthOfMonth())
-                                val candidate = displayedMonth.atDay(targetDay)
-                                selectedDate = if (candidate.isAfter(today)) today else candidate
                             }) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -201,7 +184,7 @@ fun DailyChallengeScreen(
                 }
             }
 
-            // 2. White Monthly Calendar Section
+            // 2. Monthly Calendar Section
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -253,14 +236,14 @@ fun DailyChallengeScreen(
                         Text(
                             text = h,
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.secondaryText.copy(alpha = 0.7f),
+                            color = colors.secondaryText.copy(alpha = 0.68f),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
-                // Calendar cells (up to 6 weeks)
+                // Calendar cells (Strictly Today-only playable!)
                 val totalSlots = ((firstDayOffset + daysInMonth + 6) / 7) * 7
                 for (week in 0 until (totalSlots / 7)) {
                     Row(
@@ -271,55 +254,76 @@ fun DailyChallengeScreen(
                             val cellIdx = week * 7 + dow
                             val dayNum = cellIdx - firstDayOffset + 1
                             if (dayNum !in 1..daysInMonth) {
-                                Spacer(modifier = Modifier.weight(1f).height(42.dp))
+                                Spacer(modifier = Modifier.weight(1f).height(44.dp))
                             } else {
                                 val cellDate = displayedMonth.atDay(dayNum)
+                                val isToday = cellDate == today
                                 val isFuture = cellDate.isAfter(today)
-                                val isSelected = cellDate == selectedDate
                                 val isSolved = dailyRecords[cellDate.toEpochDay()]?.completed == true
 
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(42.dp),
+                                        .height(44.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                when {
-                                                    isSelected -> Color(0xFF2B82F6)
-                                                    isSolved -> Color(0xFFFFF3C4)
-                                                    else -> Color.Transparent
-                                                }
+                                    when {
+                                        isToday && isSolved -> {
+                                            // Today completed: Gold star badge
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(38.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFFFFF3C4)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Star,
+                                                    contentDescription = "Solved Today",
+                                                    tint = Color(0xFFF59E0B),
+                                                    modifier = Modifier.size(21.dp)
+                                                )
+                                            }
+                                        }
+                                        isToday -> {
+                                            // Today active: Solid blue inner circle + Concentric outer progress ring (Screenshot 2!)
+                                            TodayProgressDateCell(
+                                                dayNumber = dayNum,
+                                                progress = todayDailyProgress,
+                                                onClick = { onPlayDate(today.toEpochDay()) }
                                             )
-                                            .then(
-                                                if (!isFuture) {
-                                                    Modifier.clickable { selectedDate = cellDate }
-                                                } else Modifier
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isSolved && !isSelected) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Star,
-                                                contentDescription = "Solved",
-                                                tint = Color(0xFFF59E0B),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        } else {
+                                        }
+                                        isSolved -> {
+                                            // Past day completed on its own date: earned Gold Star
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (colors.isDark) Color(0xFF2D2410) else Color(0xFFFFF3C4)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Star,
+                                                    contentDescription = "Completed",
+                                                    tint = Color(0xFFF59E0B),
+                                                    modifier = Modifier.size(19.dp)
+                                                )
+                                            }
+                                        }
+                                        else -> {
+                                            // Missed past day (non-clickable slate text) or future day (faded gray text)
                                             Text(
                                                 text = dayNum.toString(),
                                                 style = MaterialTheme.typography.titleMedium.copy(
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    fontSize = 15.sp
+                                                    fontWeight = if (isFuture) FontWeight.Normal else FontWeight.SemiBold,
+                                                    fontSize = 15.5.sp
                                                 ),
-                                                color = when {
-                                                    isSelected -> Color.White
-                                                    isFuture -> colors.secondaryText.copy(alpha = 0.38f)
-                                                    else -> MaterialTheme.colorScheme.onSurface
+                                                color = if (isFuture) {
+                                                    colors.secondaryText.copy(alpha = 0.36f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
                                                 }
                                             )
                                         }
@@ -330,9 +334,9 @@ fun DailyChallengeScreen(
                     }
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(10.dp))
 
-                // Big Blue Play Button (Always shows "Play" + "Level N" — never "Replay"!)
+                // Bottom Pill Button matching Screenshot 2
                 val interactionSource = remember { MutableInteractionSource() }
                 val pressed by interactionSource.collectIsPressedAsState()
                 val btnScale by animateFloatAsState(
@@ -340,48 +344,60 @@ fun DailyChallengeScreen(
                     animationSpec = tween(100),
                     label = "dailyPlayScale"
                 )
-                val dailyLevelNumber = selectedDate.dayOfMonth
+
+                val buttonEnabled = !isTodayMonth || !todaySolved
+                val buttonText = when {
+                    !isTodayMonth -> "Go to Today"
+                    todaySolved -> "Completed Today"
+                    else -> strings.play
+                }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
-                        .height(60.dp)
+                        .height(54.dp)
                         .scale(btnScale)
-                        .shadow(
-                            elevation = 10.dp,
-                            shape = RoundedCornerShape(999.dp),
-                            ambientColor = Color(0xFF2582FF).copy(alpha = 0.35f),
-                            spotColor = Color(0xFF2582FF).copy(alpha = 0.35f)
+                        .then(
+                            if (buttonEnabled) {
+                                Modifier.shadow(
+                                    elevation = 10.dp,
+                                    shape = RoundedCornerShape(999.dp),
+                                    ambientColor = Color(0xFF2582FF).copy(alpha = 0.35f),
+                                    spotColor = Color(0xFF2582FF).copy(alpha = 0.35f)
+                                )
+                            } else Modifier
                         )
                         .clip(RoundedCornerShape(999.dp))
                         .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF338FFF), Color(0xFF1B74F0))
-                            )
+                            if (buttonEnabled) Color(0xFF2782F7)
+                            else colors.pillSurface
                         )
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = { onPlayDate(selectedDate.toEpochDay()) }
+                        .then(
+                            if (buttonEnabled) {
+                                Modifier.clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                    onClick = {
+                                        if (!isTodayMonth) {
+                                            displayedMonth = todayMonth
+                                        } else {
+                                            onPlayDate(today.toEpochDay())
+                                        }
+                                    }
+                                )
+                            } else Modifier
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = strings.play,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                        Text(
-                            text = "Level $dailyLevelNumber",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                    }
+                    Text(
+                        text = buttonText,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.5.sp
+                        ),
+                        color = if (buttonEnabled) Color.White else colors.secondaryText
+                    )
                 }
             }
         }
@@ -389,6 +405,82 @@ fun DailyChallengeScreen(
         BottomTabNavigationBar(
             selectedTab = MainBottomTab.DAILY,
             onSelectTab = onSelectBottomTab
+        )
+    }
+}
+
+/**
+ * Exact Concentric Progress Ring Date Cell matching Day 13 in Screenshot 2:
+ * - Outer 43dp progress ring: pale sky-blue 360° track (#C9E0FF) + deep royal-blue progress arc (#1870EB)
+ *   sweeping clockwise from 12 o'clock as arrows are cleared!
+ * - Inner 33dp solid blue circle (#3988F6) with crisp white day number.
+ */
+@Composable
+private fun TodayProgressDateCell(
+    dayNumber: Int,
+    progress: Float,
+    onClick: () -> Unit
+) {
+    val colors = LocalArrowColors.current
+    val clamped = progress.coerceIn(0f, 1f)
+
+    Box(
+        modifier = Modifier
+            .size(43.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokeW = 2.6.dp.toPx()
+            val ringRadius = (size.minDimension - strokeW) * 0.5f
+            val center = Offset(size.width * 0.5f, size.height * 0.5f)
+
+            // Outer progress track
+            val trackCol = if (colors.isDark) Color(0xFF1F365C) else Color(0xFFC9E0FF)
+            drawCircle(
+                color = trackCol,
+                radius = ringRadius,
+                center = center,
+                style = Stroke(width = strokeW)
+            )
+
+            // Active progress arc (Screenshot 2 style!)
+            if (clamped > 0.001f) {
+                drawArc(
+                    color = Color(0xFF1B74F2),
+                    startAngle = -90f,
+                    sweepAngle = (360f * clamped).coerceAtLeast(18f),
+                    useCenter = false,
+                    topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
+                    size = Size(ringRadius * 2f, ringRadius * 2f),
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                )
+            } else {
+                // Full thin active border ring when at 0%
+                drawCircle(
+                    color = Color(0xFF3988F6).copy(alpha = 0.45f),
+                    radius = ringRadius,
+                    center = center,
+                    style = Stroke(width = strokeW * 0.8f)
+                )
+            }
+
+            // Inner solid blue circle
+            drawCircle(
+                color = Color(0xFF3B89F7),
+                radius = ringRadius - strokeW * 1.25f,
+                center = center
+            )
+        }
+
+        Text(
+            text = dayNumber.toString(),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp
+            ),
+            color = Color.White
         )
     }
 }
@@ -402,13 +494,11 @@ private fun TrophyHeaderCanvas(
         val cx = size.width * 0.5f
         val cy = size.height * 0.54f
 
-        // Soft floating bokeh circles
         drawCircle(Color.White.copy(alpha = 0.14f), radius = 44f, center = Offset(cx - 110f, cy - 55f))
         drawCircle(Color.White.copy(alpha = 0.10f), radius = 64f, center = Offset(cx + 125f, cy + 35f))
         drawCircle(Color.White.copy(alpha = 0.18f), radius = 14f, center = Offset(cx - 135f, cy + 48f))
         drawCircle(Color.White.copy(alpha = 0.16f), radius = 28f, center = Offset(cx + 85f, cy - 65f))
 
-        // Metallic Trophy Silhouette (Golden when month complete, sleek dark-chrome metallic otherwise matching video!)
         val metalLight = if (earned) Color(0xFFFFE082) else Color(0xFF5A9BFF)
         val metalMid = if (earned) Color(0xFFF59E0B) else Color(0xFF163C66)
         val metalDark = if (earned) Color(0xFFB45309) else Color(0xFF071A30)
@@ -419,14 +509,12 @@ private fun TrophyHeaderCanvas(
             endX = cx + 75f
         )
 
-        // Shadow ellipse under pedestal
         drawOval(
             color = Color.Black.copy(alpha = 0.22f),
             topLeft = Offset(cx - 72f, cy + 92f),
             size = Size(144f, 16f)
         )
 
-        // Handles
         val leftHandle = Path().apply {
             moveTo(cx - 64f, cy - 58f)
             cubicTo(cx - 110f, cy - 62f, cx - 102f, cy - 2f, cx - 52f, cy + 4f)
@@ -438,7 +526,6 @@ private fun TrophyHeaderCanvas(
         drawPath(leftHandle, brush = cupBrush, style = Stroke(width = 8f, cap = StrokeCap.Round))
         drawPath(rightHandle, brush = cupBrush, style = Stroke(width = 8f, cap = StrokeCap.Round))
 
-        // Cup bowl
         val bowl = Path().apply {
             moveTo(cx - 68f, cy - 64f)
             lineTo(cx + 68f, cy - 64f)
@@ -448,7 +535,6 @@ private fun TrophyHeaderCanvas(
         }
         drawPath(bowl, brush = cupBrush)
 
-        // Stem
         drawRoundRect(
             brush = cupBrush,
             topLeft = Offset(cx - 12f, cy + 16f),
@@ -456,7 +542,6 @@ private fun TrophyHeaderCanvas(
             cornerRadius = CornerRadius(6f, 6f)
         )
 
-        // Pedestal base tiers
         drawRoundRect(
             brush = cupBrush,
             topLeft = Offset(cx - 42f, cy + 56f),

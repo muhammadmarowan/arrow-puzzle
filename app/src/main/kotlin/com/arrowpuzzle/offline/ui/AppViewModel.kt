@@ -55,6 +55,7 @@ data class AppUiState(
     val stats: OverallStats = OverallStats(),
     val session: GameSessionState? = null,
     val hasSavedSession: Boolean = false,
+    val todayDailyProgress: Float = 0f,
     val showPauseOverlay: Boolean = false,
     val showExitDialog: Boolean = false,
     val isLoadingLevel: Boolean = false
@@ -76,7 +77,19 @@ class AppViewModel(
         viewModelScope.launch {
             repository.refreshFromStorage()
             val saved = repository.loadActiveSession()
-            _uiState.update { it.copy(hasSavedSession = saved != null) }
+            val todayEpoch = LocalDate.now().toEpochDay()
+            val savedDaily = repository.loadActiveDailySession(todayEpoch)
+            val dailyRatio = if (savedDaily != null) {
+                withContext(Dispatchers.Default) {
+                    GameSessionState.fromSnapshot(savedDaily).progressFraction.coerceIn(0f, 1f)
+                }
+            } else 0f
+            _uiState.update {
+                it.copy(
+                    hasSavedSession = saved != null,
+                    todayDailyProgress = dailyRatio
+                )
+            }
         }
 
         viewModelScope.launch {
@@ -257,16 +270,17 @@ class AppViewModel(
         }
     }
 
-    fun startDailyChallenge(epochDay: Long = LocalDate.now().toEpochDay()) {
+    fun restartWholeGameFromLevelOne() {
         soundEngine?.playButtonClick()
         completionTransitionJob?.cancel()
         completionTransitionJob = null
         stopTimer()
         clearCombo = 0
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingLevel = true) }
+            _uiState.update { it.copy(isLoadingLevel = true, hasSavedSession = false) }
+            repository.resetRegularGameProgress()
             val level = withContext(Dispatchers.Default) {
-                PuzzleGenerator.generateDailyChallenge(epochDay)
+                PuzzleGenerator.generateLevel(1)
             }
             val session = GameStateMachine.startLevel(level)
             repository.recordPuzzleStarted()
@@ -275,9 +289,62 @@ class AppViewModel(
                 it.copy(
                     session = session,
                     route = AppRoute.GAMEPLAY,
-                    backStack = listOf(AppRoute.DAILY_CHALLENGE),
+                    backStack = listOf(AppRoute.HOME),
                     showPauseOverlay = false,
                     hasSavedSession = true,
+                    isLoadingLevel = false
+                )
+            }
+            startTimer()
+        }
+    }
+
+    fun startDailyChallenge(epochDay: Long = LocalDate.now().toEpochDay()) {
+        soundEngine?.playButtonClick()
+        completionTransitionJob?.cancel()
+        completionTransitionJob = null
+        stopTimer()
+        clearCombo = 0
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingLevel = true) }
+            val savedDaily = repository.loadActiveDailySession(epochDay)
+            if (savedDaily != null) {
+                val restored = withContext(Dispatchers.Default) {
+                    GameSessionState.fromSnapshot(savedDaily)
+                }
+                if (restored.status == GameStatus.PLAYING || restored.status == GameStatus.PAUSED) {
+                    val activeSession = if (restored.status == GameStatus.PAUSED) {
+                        GameStateMachine.resume(restored)
+                    } else restored
+                    val ratio = (activeSession.clearedCount.toFloat() / activeSession.totalArrows.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    _uiState.update {
+                        it.copy(
+                            session = activeSession,
+                            route = AppRoute.GAMEPLAY,
+                            backStack = listOf(AppRoute.DAILY_CHALLENGE),
+                            showPauseOverlay = false,
+                            todayDailyProgress = if (epochDay == LocalDate.now().toEpochDay()) ratio else it.todayDailyProgress,
+                            isLoadingLevel = false
+                        )
+                    }
+                    startTimer()
+                    return@launch
+                }
+            }
+
+            val level = withContext(Dispatchers.Default) {
+                PuzzleGenerator.generateDailyChallenge(epochDay)
+            }
+            val session = GameStateMachine.startLevel(level)
+            repository.recordPuzzleStarted()
+            repository.saveActiveDailySession(session.toSnapshot())
+            _uiState.update {
+                it.copy(
+                    session = session,
+                    route = AppRoute.GAMEPLAY,
+                    backStack = listOf(AppRoute.DAILY_CHALLENGE),
+                    showPauseOverlay = false,
+                    todayDailyProgress = if (epochDay == LocalDate.now().toEpochDay()) 0f else it.todayDailyProgress,
                     isLoadingLevel = false
                 )
             }
@@ -317,9 +384,19 @@ class AppViewModel(
                 handleGameOver()
             }
             else -> {
+                val isTodayDaily = updated.level.isDailyChallenge &&
+                    updated.level.dailyEpochDay == LocalDate.now().toEpochDay()
+                val dailyRatio = if (isTodayDaily) {
+                    (updated.clearedCount.toFloat() / updated.totalArrows.coerceAtLeast(1)).coerceIn(0f, 1f)
+                } else null
                 viewModelScope.launch {
                     repository.saveActiveSession(updated.toSnapshot())
-                    _uiState.update { it.copy(hasSavedSession = true) }
+                    _uiState.update {
+                        it.copy(
+                            hasSavedSession = if (updated.level.isDailyChallenge) it.hasSavedSession else true,
+                            todayDailyProgress = dailyRatio ?: it.todayDailyProgress
+                        )
+                    }
                 }
             }
         }
@@ -340,6 +417,9 @@ class AppViewModel(
                     score = completedSession.score,
                     timeSec = completedSession.elapsedSeconds
                 )
+                if (completedSession.level.dailyEpochDay == LocalDate.now().toEpochDay()) {
+                    _uiState.update { it.copy(todayDailyProgress = 1f) }
+                }
             } else {
                 repository.recordLevelCompleted(
                     levelNumber = completedSession.level.levelNumber,
@@ -373,15 +453,21 @@ class AppViewModel(
     }
 
     private fun handleGameOver() {
+        val isDaily = _uiState.value.session?.level?.isDailyChallenge == true
         viewModelScope.launch {
             delay(300L)
             soundEngine?.playGameOver()
-            repository.clearActiveSession()
+            if (isDaily) {
+                repository.clearActiveDailySession()
+            } else {
+                repository.clearActiveSession()
+            }
             _uiState.update {
                 it.copy(
                     route = AppRoute.GAME_OVER,
                     showPauseOverlay = false,
-                    hasSavedSession = false
+                    hasSavedSession = if (isDaily) it.hasSavedSession else false,
+                    todayDailyProgress = if (isDaily) 0f else it.todayDailyProgress
                 )
             }
         }
@@ -402,12 +488,14 @@ class AppViewModel(
         soundEngine?.playButtonClick()
         clearCombo = 0
         val fresh = GameStateMachine.restart(current)
+        val isDaily = fresh.level.isDailyChallenge
         _uiState.update {
             it.copy(
                 session = fresh,
                 route = AppRoute.GAMEPLAY,
                 showPauseOverlay = false,
-                hasSavedSession = true
+                hasSavedSession = if (isDaily) it.hasSavedSession else true,
+                todayDailyProgress = if (isDaily && fresh.level.dailyEpochDay == LocalDate.now().toEpochDay()) 0f else it.todayDailyProgress
             )
         }
         viewModelScope.launch {
@@ -574,9 +662,19 @@ class AppViewModel(
     private fun persistCurrentSessionIfActive() {
         val session = _uiState.value.session ?: return
         if (session.status == GameStatus.PLAYING || session.status == GameStatus.PAUSED) {
+            val isDaily = session.level.isDailyChallenge
+            val isTodayDaily = isDaily && session.level.dailyEpochDay == LocalDate.now().toEpochDay()
+            val ratio = if (isTodayDaily) {
+                (session.clearedCount.toFloat() / session.totalArrows.coerceAtLeast(1)).coerceIn(0f, 1f)
+            } else null
             viewModelScope.launch {
                 repository.saveActiveSession(session.toSnapshot())
-                _uiState.update { it.copy(hasSavedSession = true) }
+                _uiState.update {
+                    it.copy(
+                        hasSavedSession = if (isDaily) it.hasSavedSession else true,
+                        todayDailyProgress = ratio ?: it.todayDailyProgress
+                    )
+                }
             }
         }
     }

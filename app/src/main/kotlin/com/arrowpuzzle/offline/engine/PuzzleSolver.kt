@@ -216,21 +216,22 @@ object PuzzleSolver {
         val avgLength = if (arrowCount > 0) occupiedCells.toFloat() / arrowCount.toFloat() else 0f
         val depth = solveResult.dependencyDepth
 
-        // Honest, calibrated difficulty scoring driven by real solving workload
-        // (arrow count, active board cells, dependency depth, and multi-bend paths)
+        // Calibrated 5-tier workload difficulty scoring (Easy -> Normal -> Hard -> Expert -> Super Hard)
+        // Scales honestly from 6-arrow compact boards up to 110+ arrow multi-chamber Expert & Super Hard labyrinths!
         val rawScore = (
-            arrowCount * 1.15f +
-                activeCells * 0.11f +
-                depth * 1.35f +
+            arrowCount * 0.78f +
+                activeCells * 0.065f +
+                depth * 0.95f +
                 bendRatio * 5.0f
             ).roundToInt().coerceIn(5, 100)
 
         val tier = when {
-            arrowCount <= 12 && rawScore < 31 -> DifficultyTier.EASY
-            rawScore < 28 -> DifficultyTier.EASY
-            rawScore < 53 -> DifficultyTier.MEDIUM
-            rawScore < 78 -> DifficultyTier.HARD
-            else -> DifficultyTier.EXPERT
+            arrowCount <= 13 && rawScore < 24 -> DifficultyTier.EASY
+            rawScore < 22 -> DifficultyTier.EASY
+            rawScore < 42 -> DifficultyTier.MEDIUM
+            rawScore < 64 -> DifficultyTier.HARD
+            rawScore < 84 -> DifficultyTier.EXPERT
+            else -> DifficultyTier.MASTER
         }
 
         return DifficultyMetrics(

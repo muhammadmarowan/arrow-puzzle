@@ -116,7 +116,23 @@ enum class BoardShape(val displayName: String) {
     MUSHROOM("Mushroom"),
     SAILBOAT("Sailboat"),
     CASTLE("Castle"),
-    KEY_SHAPE("Key")
+    KEY_SHAPE("Key"),
+    GIFT_BOX("Gift Box"),
+    MEGA_LABYRINTH("Quad Maze"),
+    PAW_PRINT("Paw Print"),
+    HOUSE("Cottage"),
+    PALACE("Palace"),
+    LOCOMOTIVE("Train"),
+    GUITAR("Guitar"),
+    OCTOPUS("Octopus"),
+    LION("Lion"),
+    DRAGONFLY("Dragonfly"),
+    TEAPOT("Teapot"),
+    BIRTHDAY_CAKE("Cake"),
+    HOT_AIR_BALLOON("Balloon"),
+    SNOWFLAKE("Snowflake"),
+    HOURGLASS("Hourglass"),
+    SHIELD_CREST("Crest")
 }
 
 @Serializable
@@ -135,7 +151,7 @@ enum class DifficultyTier(val label: String) {
     MEDIUM("Normal"),
     HARD("Hard"),
     EXPERT("Expert"),
-    MASTER("Master")
+    MASTER("Super Hard")
 }
 
 @Serializable

@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -101,22 +102,30 @@ private data class PraiseCelebrationVariant(
 )
 
 private val PRAISE_VARIANTS = listOf(
-    PraiseCelebrationVariant("Perfect!", Color(0xFF1D88FF), 0, 1),        // Star-Eyes Face + Star Fireworks
-    PraiseCelebrationVariant("Brilliant!", Color(0xFF8B5CF6), 1, 0),      // Cool Sunglasses Face + Confetti
-    PraiseCelebrationVariant("Awesome!", Color(0xFF10B981), 2, 0),        // Winking Joy Face + Confetti
-    PraiseCelebrationVariant("Genius!", Color(0xFFF59E0B), 3, 3),         // Royal Crown Face + Golden Halo
-    PraiseCelebrationVariant("Superb!", Color(0xFFEC4899), 4, 2),         // Heart-Eyes Face + Floating Hearts
-    PraiseCelebrationVariant("Fantastic!", Color(0xFF06B6D4), 5, 0),      // Party Hat Face + Confetti
-    PraiseCelebrationVariant("Spotless!", Color(0xFF2563EB), 6, 1),       // Sparkle Bliss Face + Star Fireworks
-    PraiseCelebrationVariant("Masterpiece!", Color(0xFFD97706), 7, 3),    // Golden Trophy Medallion + Halo
-    PraiseCelebrationVariant("Incredible!", Color(0xFF7C3AED), 8, 1),     // Cosmic Orbit Face + Star Fireworks
-    PraiseCelebrationVariant("Unstoppable!", Color(0xFFEF4444), 9, 0),    // Blazing Rocket Emblem + Confetti
-    PraiseCelebrationVariant("Legendary!", Color(0xFF0EA5E9), 10, 3),     // Cut Blue Diamond Gem + Halo
-    PraiseCelebrationVariant("Magnificent!", Color(0xFFEAB308), 11, 3),   // Gold #1 Medal Ribbon + Halo
-    PraiseCelebrationVariant("Sharp Mind!", Color(0xFFF97316), 12, 1),    // Electric Thunder Shield + Stars
-    PraiseCelebrationVariant("Flawless!", Color(0xFF14B8A6), 13, 2),      // Angel Halo Bliss Face + Hearts
-    PraiseCelebrationVariant("Spectacular!", Color(0xFF6366F1), 14, 0),   // Dapper Monocle Scholar + Confetti
-    PraiseCelebrationVariant("Phenomenal!", Color(0xFFF59E0B), 15, 1)     // Radiant Sunburst Face + Stars
+    PraiseCelebrationVariant("Perfect!", Color(0xFF1D88FF), 0, 1),          // Star-Eyes Face + Star Fireworks
+    PraiseCelebrationVariant("Brilliant!", Color(0xFF8B5CF6), 1, 0),        // Cool Sunglasses Face + Confetti
+    PraiseCelebrationVariant("Awesome!", Color(0xFF10B981), 2, 0),          // Winking Joy Face + Confetti
+    PraiseCelebrationVariant("Genius!", Color(0xFFF59E0B), 3, 3),           // Royal Crown Face + Golden Halo
+    PraiseCelebrationVariant("Superb!", Color(0xFFEC4899), 4, 2),           // Heart-Eyes Face + Floating Hearts
+    PraiseCelebrationVariant("Fantastic!", Color(0xFF06B6D4), 5, 0),        // Party Hat Face + Confetti
+    PraiseCelebrationVariant("Spotless!", Color(0xFF2563EB), 6, 1),         // Sparkle Bliss Face + Star Fireworks
+    PraiseCelebrationVariant("Masterpiece!", Color(0xFFD97706), 7, 3),      // Golden Trophy Medallion + Halo
+    PraiseCelebrationVariant("Incredible!", Color(0xFF7C3AED), 8, 1),       // Cosmic Orbit Face + Star Fireworks
+    PraiseCelebrationVariant("Unstoppable!", Color(0xFFEF4444), 9, 0),      // Blazing Rocket Emblem + Confetti
+    PraiseCelebrationVariant("Legendary!", Color(0xFF0EA5E9), 10, 3),       // Cut Blue Diamond Gem + Halo
+    PraiseCelebrationVariant("Magnificent!", Color(0xFFEAB308), 11, 3),     // Gold #1 Medal Ribbon + Halo
+    PraiseCelebrationVariant("Sharp Mind!", Color(0xFFF97316), 12, 1),      // Electric Thunder Shield + Stars
+    PraiseCelebrationVariant("Flawless!", Color(0xFF14B8A6), 13, 2),        // Angel Halo Bliss Face + Hearts
+    PraiseCelebrationVariant("Spectacular!", Color(0xFF6366F1), 14, 0),     // Dapper Monocle Scholar + Confetti
+    PraiseCelebrationVariant("Phenomenal!", Color(0xFFF59E0B), 15, 1),      // Radiant Sunburst Face + Stars
+    PraiseCelebrationVariant("Extraordinary!", Color(0xFFE11D48), 16, 3),   // Ruby Crown Jewel Crest + Halo
+    PraiseCelebrationVariant("Mind-Blowing!", Color(0xFF9333EA), 17, 1),    // Swirling Galaxy Nebula + Stars
+    PraiseCelebrationVariant("Pure Magic!", Color(0xFF2563EB), 18, 1),      // Sparkling Magic Wand + Stars
+    PraiseCelebrationVariant("Bullseye!", Color(0xFFDC2626), 19, 0),        // Golden Target Dart Bullseye + Confetti
+    PraiseCelebrationVariant("Grand Slam!", Color(0xFF059669), 20, 0),      // Twin Star-Bliss Grin + Confetti
+    PraiseCelebrationVariant("200 IQ!", Color(0xFFD97706), 21, 3),          // Glowing Golden Idea Bulb + Halo
+    PraiseCelebrationVariant("Champion!", Color(0xFFB45309), 22, 3),        // Laurel Wreath Victory Shield + Halo
+    PraiseCelebrationVariant("Supreme!", Color(0xFF0284C7), 23, 1)          // Prismatic 8-Point Super Star + Stars
 )
 
 /**
@@ -184,12 +193,11 @@ fun GameplayScreen(
 
     val praiseVariant = remember(session.level.seed, session.mistakes) {
         val baseSeed = if (session.level.levelNumber > 0) {
-            (session.level.levelNumber - 1) * 5 // gcd(5, 16) == 1 -> cycles through all 16 distinct celebrations!
+            (session.level.levelNumber - 1) * 7 // gcd(7, 24) == 1 -> cycles through all 24 distinct celebrations!
         } else {
             (session.level.seed.toInt() and 0x7FFFFFFF)
         }
         var idx = (baseSeed + session.mistakes) % PRAISE_VARIANTS.size
-        // Avoid "Perfect!" / "Spotless!" / "Flawless!" if player lost a heart on this level
         if (session.mistakes > 0 && (idx == 0 || idx == 6 || idx == 13)) {
             idx = (idx + 1) % PRAISE_VARIANTS.size
         }
@@ -213,7 +221,8 @@ fun GameplayScreen(
         DifficultyTier.EASY -> colors.success
         DifficultyTier.MEDIUM -> colors.brightAccent
         DifficultyTier.HARD -> colors.warning
-        DifficultyTier.EXPERT, DifficultyTier.MASTER -> colors.error
+        DifficultyTier.EXPERT -> Color(0xFFF97316)
+        DifficultyTier.MASTER -> Color(0xFFE11D48)
     }
 
     Box(
@@ -520,22 +529,37 @@ private fun CenteredHintOrbButton(
 
     Box(
         modifier = Modifier
-            .size(72.dp)
+            .size(74.dp)
             .scale(scale),
         contentAlignment = Alignment.Center
     ) {
-        // Outer soft halo ring
+        // Elevated 3D Circular Button matching the reference Arrow Puzzle Hint button 1:1
         Box(
             modifier = Modifier
-                .size(62.dp)
+                .size(60.dp)
+                .shadow(
+                    elevation = if (colors.isDark) 8.dp else 9.dp,
+                    shape = CircleShape,
+                    ambientColor = Color(0xFF1D64C8).copy(alpha = if (colors.isDark) 0.35f else 0.22f),
+                    spotColor = Color(0xFF1D64C8).copy(alpha = if (colors.isDark) 0.35f else 0.22f)
+                )
                 .clip(CircleShape)
                 .background(
-                    if (highlighted) colors.brightAccent.copy(alpha = 0.16f)
-                    else colors.cardSurface
+                    if (colors.isDark) {
+                        Brush.verticalGradient(listOf(Color(0xFF1A2A47), Color(0xFF121E34)))
+                    } else {
+                        Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF4F8FE)))
+                    }
                 )
                 .border(
-                    width = 1.5.dp,
-                    color = if (highlighted) colors.brightAccent else colors.outlineVariant.copy(alpha = 0.85f),
+                    width = if (highlighted) 2.dp else 1.2.dp,
+                    color = if (highlighted) {
+                        colors.brightAccent
+                    } else if (colors.isDark) {
+                        Color(0xFF29426B)
+                    } else {
+                        Color(0xFFE3ECF8)
+                    },
                     shape = CircleShape
                 )
                 .then(
@@ -549,38 +573,133 @@ private fun CenteredHintOrbButton(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Lightbulb,
-                contentDescription = "Hint",
-                tint = if (enabled) {
-                    if (colors.isDark) Color(0xFFFFCA28) else colors.arrowPrimary
-                } else {
-                    colors.secondaryText.copy(alpha = 0.4f)
-                },
-                modifier = Modifier.size(28.dp)
-            )
+            Canvas(modifier = Modifier.size(38.dp)) {
+                drawReference3DLightbulb(enabled = enabled)
+            }
         }
 
-        // Crisp circular count badge at top-right (matching reference puzzle screenshots)
+        // Sky-Blue Circular Count Badge at Top-Right (1:1 Reference Style)
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 2.dp, end = 2.dp)
-                .size(23.dp)
+                .padding(top = 3.dp, end = 3.dp)
+                .size(22.dp)
                 .clip(CircleShape)
-                .background(colors.brightAccent)
-                .border(1.8.dp, MaterialTheme.colorScheme.background, CircleShape),
+                .background(Color(0xFF338BFF))
+                .border(1.6.dp, if (colors.isDark) colors.cardSurface else Color.White, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = hintsAvailable.toString(),
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = 11.sp
                 ),
                 color = Color.White
             )
         }
+    }
+}
+
+/**
+ * Draws the exact 3D tilted (+34°) die-cut sticker golden lightbulb with metallic silver-blue
+ * screw threads from the reference Arrow Puzzle gameplay screen (`hint_zoom.png`).
+ */
+private fun DrawScope.drawReference3DLightbulb(enabled: Boolean) {
+    val alphaMul = if (enabled) 1f else 0.45f
+    val cx = size.width * 0.5f
+    val cy = size.height * 0.5f
+    val u = size.minDimension * 0.5f
+
+    rotate(degrees = 34f, pivot = Offset(cx, cy)) {
+        // 1. Soft sticker drop shadow
+        drawCircle(
+            color = Color(0xFF64748B).copy(alpha = 0.22f * alphaMul),
+            radius = u * 0.56f,
+            center = Offset(cx + u * 0.04f, cy - u * 0.14f)
+        )
+        drawRoundRect(
+            color = Color(0xFF64748B).copy(alpha = 0.22f * alphaMul),
+            topLeft = Offset(cx - u * 0.26f + u * 0.04f, cy + u * 0.22f),
+            size = Size(u * 0.52f, u * 0.54f),
+            cornerRadius = CornerRadius(u * 0.18f, u * 0.18f)
+        )
+
+        // 2. Crisp white die-cut sticker outline behind bulb & screw base
+        drawCircle(
+            color = Color.White.copy(alpha = alphaMul),
+            radius = u * 0.55f,
+            center = Offset(cx, cy - u * 0.20f)
+        )
+        val neckSticker = Path().apply {
+            moveTo(cx - u * 0.44f, cy - u * 0.02f)
+            lineTo(cx + u * 0.44f, cy - u * 0.02f)
+            lineTo(cx + u * 0.32f, cy + u * 0.64f)
+            quadraticTo(cx, cy + u * 0.80f, cx - u * 0.32f, cy + u * 0.64f)
+            close()
+        }
+        drawPath(neckSticker, Color.White.copy(alpha = alphaMul))
+
+        // 3. Metallic dark contact tip at bottom of screw base
+        drawOval(
+            color = Color(0xFF3B4F6B).copy(alpha = alphaMul),
+            topLeft = Offset(cx - u * 0.17f, cy + u * 0.50f),
+            size = Size(u * 0.34f, u * 0.20f)
+        )
+
+        // 4. Silver-blue metallic screw threads (2 sculpted bands)
+        val screwBrush = Brush.horizontalGradient(
+            colors = listOf(
+                Color(0xFF8CA4C0).copy(alpha = alphaMul),
+                Color(0xFFDCE8F6).copy(alpha = alphaMul),
+                Color(0xFF6C88AA).copy(alpha = alphaMul)
+            ),
+            startX = cx - u * 0.26f,
+            endX = cx + u * 0.26f
+        )
+        drawRoundRect(
+            brush = screwBrush,
+            topLeft = Offset(cx - u * 0.25f, cy + u * 0.27f),
+            size = Size(u * 0.50f, u * 0.16f),
+            cornerRadius = CornerRadius(u * 0.08f, u * 0.08f)
+        )
+        drawRoundRect(
+            brush = screwBrush,
+            topLeft = Offset(cx - u * 0.22f, cy + u * 0.41f),
+            size = Size(u * 0.44f, u * 0.15f),
+            cornerRadius = CornerRadius(u * 0.08f, u * 0.08f)
+        )
+
+        // 5. Golden 3D Glass Bulb (bulb globe + tapered neck)
+        val bulbNeck = Path().apply {
+            moveTo(cx - u * 0.39f, cy - u * 0.05f)
+            lineTo(cx + u * 0.39f, cy - u * 0.05f)
+            lineTo(cx + u * 0.25f, cy + u * 0.30f)
+            lineTo(cx - u * 0.25f, cy + u * 0.30f)
+            close()
+        }
+        val goldBrush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFFFFDE7).copy(alpha = alphaMul),
+                Color(0xFFFFD54F).copy(alpha = alphaMul),
+                Color(0xFFFF9800).copy(alpha = alphaMul)
+            ),
+            center = Offset(cx - u * 0.14f, cy - u * 0.30f),
+            radius = u * 0.72f
+        )
+        drawPath(bulbNeck, brush = goldBrush)
+        drawCircle(
+            brush = goldBrush,
+            radius = u * 0.46f,
+            center = Offset(cx, cy - u * 0.21f)
+        )
+
+        // 6. Specular 3D gloss highlight arc on upper-left of glass globe
+        drawOval(
+            color = Color.White.copy(alpha = 0.65f * alphaMul),
+            topLeft = Offset(cx - u * 0.29f, cy - u * 0.50f),
+            size = Size(u * 0.22f, u * 0.13f)
+        )
     }
 }
 
@@ -984,17 +1103,174 @@ private fun DrawScope.drawAnimatedEmojiVariant(style: Int, phase: Float) {
             drawHappyMouth(c, r * 0.78f, ink, openMouth = true)
             return
         }
+        16 -> {
+            // Style 16: Ruby Crown Jewel Crest ("Extraordinary!")
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFE4E6), Color(0xFFF43F5E), Color(0xFF9F1239)),
+                    center = Offset(c.x - r * 0.25f, c.y - r * 0.25f),
+                    radius = r * 1.3f
+                ),
+                radius = r,
+                center = c
+            )
+            val crown = Path().apply {
+                moveTo(c.x - r * 0.52f, c.y + r * 0.34f)
+                lineTo(c.x - r * 0.58f, c.y - r * 0.26f)
+                lineTo(c.x - r * 0.22f, c.y + r * 0.02f)
+                lineTo(c.x, c.y - r * 0.44f)
+                lineTo(c.x + r * 0.22f, c.y + r * 0.02f)
+                lineTo(c.x + r * 0.58f, c.y - r * 0.26f)
+                lineTo(c.x + r * 0.52f, c.y + r * 0.34f)
+                close()
+            }
+            drawPath(crown, Color(0xFFFFF08A))
+            drawMiniStar(Offset(c.x, c.y + r * 0.12f), r * 0.20f * pulse, Color(0xFFE11D48), phase * 360f)
+            return
+        }
+        17 -> {
+            // Style 17: Swirling Galaxy Spiral Nebula ("Mind-Blowing!")
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFC084FC), Color(0xFF6B21A8), Color(0xFF1E1B4B)),
+                    center = c,
+                    radius = r * 1.15f
+                ),
+                radius = r,
+                center = c
+            )
+            rotate(degrees = phase * 360f, pivot = c) {
+                for (arm in 0 until 3) {
+                    val baseA = arm * 120f
+                    drawArc(
+                        color = Color(0xFFF0ABFC).copy(alpha = 0.85f),
+                        startAngle = baseA,
+                        sweepAngle = 78f,
+                        useCenter = false,
+                        topLeft = Offset(c.x - r * 0.62f, c.y - r * 0.62f),
+                        size = Size(r * 1.24f, r * 1.24f),
+                        style = Stroke(width = r * 0.12f, cap = StrokeCap.Round)
+                    )
+                }
+            }
+            drawMiniStar(c, r * 0.32f * pulse, Color.White, -phase * 180f)
+            return
+        }
+        18 -> {
+            // Style 18: Sparkling Golden Magic Wand ("Pure Magic!")
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF60A5FA), Color(0xFF1D4ED8), Color(0xFF172554)),
+                    center = c,
+                    radius = r * 1.15f
+                ),
+                radius = r,
+                center = c
+            )
+            drawLine(
+                color = Color(0xFFFDE68A),
+                start = Offset(c.x - r * 0.52f, c.y + r * 0.52f),
+                end = Offset(c.x + r * 0.24f, c.y - r * 0.24f),
+                strokeWidth = r * 0.16f,
+                cap = StrokeCap.Round
+            )
+            drawMiniStar(Offset(c.x + r * 0.26f, c.y - r * 0.26f), r * 0.42f * pulse, Color(0xFFFFF59D), phase * 360f)
+            drawMiniStar(Offset(c.x - r * 0.32f, c.y - r * 0.36f), r * 0.18f, Color.White, -phase * 360f)
+            return
+        }
+        19 -> {
+            // Style 19: Archery Bullseye Target & Golden Dart ("Bullseye!")
+            drawCircle(Color(0xFFEF4444), radius = r, center = c)
+            drawCircle(Color.White, radius = r * 0.72f, center = c)
+            drawCircle(Color(0xFFEF4444), radius = r * 0.45f, center = c)
+            drawCircle(Color(0xFFFFD54F), radius = r * 0.20f * pulse, center = c)
+            drawLine(
+                color = Color(0xFF0F172A),
+                start = Offset(c.x + r * 0.72f, c.y - r * 0.72f),
+                end = c,
+                strokeWidth = r * 0.11f,
+                cap = StrokeCap.Round
+            )
+            return
+        }
+        21 -> {
+            // Style 21: Glowing Electric Golden Lightbulb ("200 IQ!")
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFB45309)),
+                    center = c,
+                    radius = r * 1.2f
+                ),
+                radius = r,
+                center = c
+            )
+            drawReference3DLightbulb(enabled = true)
+            return
+        }
+        22 -> {
+            // Style 22: Golden Laurel Wreath Champion Shield ("Champion!")
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFFBEB), Color(0xFFFBBF24), Color(0xFFB45309)),
+                    center = Offset(c.x - r * 0.22f, c.y - r * 0.25f),
+                    radius = r * 1.3f
+                ),
+                radius = r,
+                center = c
+            )
+            drawArc(
+                color = Color(0xFF78350F),
+                startAngle = 115f,
+                sweepAngle = 130f,
+                useCenter = false,
+                topLeft = Offset(c.x - r * 0.68f, c.y - r * 0.68f),
+                size = Size(r * 1.36f, r * 1.36f),
+                style = Stroke(width = r * 0.13f, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = Color(0xFF78350F),
+                startAngle = -65f,
+                sweepAngle = 130f,
+                useCenter = false,
+                topLeft = Offset(c.x - r * 0.68f, c.y - r * 0.68f),
+                size = Size(r * 1.36f, r * 1.36f),
+                style = Stroke(width = r * 0.13f, cap = StrokeCap.Round)
+            )
+            drawMiniStar(c, r * 0.42f * pulse, Color(0xFF78350F), phase * 180f)
+            return
+        }
+        23 -> {
+            // Style 23: Prismatic 8-Point Super Star ("Supreme!")
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFBAE6FD), Color(0xFF0284C7), Color(0xFF0C4A6E)),
+                    center = c,
+                    radius = r * 1.15f
+                ),
+                radius = r,
+                center = c
+            )
+            drawMiniStar(c, r * 0.72f * pulse, Color(0xFFFFF08A), phase * 360f)
+            drawMiniStar(c, r * 0.46f, Color.White, -phase * 360f)
+            return
+        }
     }
 
-    // Golden 3D emoji sphere base for Styles 0..6
+    // Golden 3D emoji sphere base with upgraded 3D specular gloss for face Styles (0..6, 8, 13, 14, 20)
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFF59D), Color(0xFFFFCA28), Color(0xFFF59E0B)),
+            colors = listOf(Color(0xFFFFF9C4), Color(0xFFFFCA28), Color(0xFFF59E0B)),
             center = Offset(c.x - r * 0.26f, c.y - r * 0.30f),
             radius = r * 1.35f
         ),
         radius = r,
         center = c
+    )
+    // Top-left 3D glass gloss highlight
+    drawOval(
+        color = Color.White.copy(alpha = 0.42f),
+        topLeft = Offset(c.x - r * 0.56f, c.y - r * 0.76f),
+        size = Size(r * 0.52f, r * 0.24f)
     )
     // Rosy cheeks
     drawCircle(Color(0xFFFF7043).copy(alpha = 0.34f), radius = r * 0.17f, center = Offset(c.x - r * 0.48f, c.y + r * 0.14f))
@@ -1129,6 +1405,14 @@ private fun DrawScope.drawAnimatedEmojiVariant(style: Int, phase: Float) {
             drawCircle(Color(0xFFD97706), radius = r * 0.28f * pulse, center = Offset(c.x + r * 0.34f, c.y - r * 0.15f), style = Stroke(width = r * 0.09f))
             drawLine(Color(0xFFD97706), Offset(c.x + r * 0.60f, c.y - r * 0.05f), Offset(c.x + r * 0.62f, c.y + r * 0.45f), strokeWidth = 2.5f)
             drawHappyMouth(c, r, ink, openMouth = false)
+        }
+        20 -> {
+            // Style 20: Twin Star-Cheek Grand Slam Grin ("Grand Slam!")
+            drawArc(ink, 200f, 140f, false, Offset(c.x - r * 0.52f, c.y - r * 0.28f), Size(r * 0.34f, r * 0.24f), style = Stroke(r * 0.11f, cap = StrokeCap.Round))
+            drawArc(ink, 200f, 140f, false, Offset(c.x + r * 0.18f, c.y - r * 0.28f), Size(r * 0.34f, r * 0.24f), style = Stroke(r * 0.11f, cap = StrokeCap.Round))
+            drawHappyMouth(c, r, ink, openMouth = true)
+            drawMiniStar(Offset(c.x - r * 0.80f, c.y - r * 0.56f), r * 0.24f * pulse, Color(0xFF10B981), phase * 360f)
+            drawMiniStar(Offset(c.x + r * 0.80f, c.y - r * 0.56f), r * 0.24f * pulse, Color(0xFF389BFF), -phase * 360f)
         }
         else -> {
             // Style 6: Sparkle Bliss Face ("Spotless!")

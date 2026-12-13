@@ -74,7 +74,7 @@ class SoundEngine(private val context: Context) {
                 .build()
             soundPool = pool
 
-            val cacheDir = File(context.cacheDir, "sfx_v2").apply { mkdirs() }
+            val cacheDir = File(context.cacheDir, "sfx_v3").apply { mkdirs() }
             uiClickId = loadWav(pool, File(cacheDir, "ui_explore_click.wav")) { synthesizeUiExploreTap() }
             arrowClearId = loadWav(pool, File(cacheDir, "puzzle_arrow_clear.wav")) { synthesizeArrowClear() }
             errorId = loadWav(pool, File(cacheDir, "puzzle_blocked.wav")) { synthesizeBlockedError() }
@@ -87,17 +87,16 @@ class SoundEngine(private val context: Context) {
     /** Subtle, crisp sound for UI exploration & navigation — intentionally NO vibration. */
     fun playButtonClick() {
         if (soundEnabled && uiClickId != 0) {
-            soundPool?.play(uiClickId, 0.50f, 0.50f, 1, 0, 1.0f)
+            soundPool?.play(uiClickId, 0.45f, 0.45f, 1, 0, 1.0f)
         }
     }
 
-    /** Distinct warm tonal pop when clearing an arrow on the puzzle board. */
-    fun playArrowClear(comboStep: Int = 0) {
+    /** Exact short, crisp tactile puzzle pop matched to the reference gameplay audio (consistent pitch, no cartoon scale). */
+    fun playArrowClear(@Suppress("UNUSED_PARAMETER") comboStep: Int = 0) {
         if (soundEnabled && arrowClearId != 0) {
-            val pitch = (0.96f + (comboStep % 8) * 0.045f).coerceIn(0.95f, 1.38f)
-            soundPool?.play(arrowClearId, 0.80f, 0.80f, 1, 0, pitch)
+            soundPool?.play(arrowClearId, 0.86f, 0.86f, 1, 0, 1.0f)
         }
-        vibratePulse(durationMs = 60L)
+        vibratePulse(durationMs = 55L)
     }
 
     /** Tactile feedback when tapping a blocked arrow during puzzle solving. */
@@ -291,33 +290,42 @@ class SoundEngine(private val context: Context) {
         return pool.load(file.absolutePath, 1)
     }
 
-    /** Delicate high-glass UI tap distinct from gameplay sounds. */
+    /** Delicate UI tap distinct from gameplay sounds. */
     private fun synthesizeUiExploreTap(): ShortArray {
-        val dur = 0.038
+        val dur = 0.030
         val n = (SAMPLE_RATE * dur).toInt()
         return ShortArray(n) { i ->
             val t = i.toDouble() / SAMPLE_RATE
-            val env = exp(-t * 115.0) * (1.0 - exp(-t * 900.0))
-            val wave = sin(2.0 * PI * 1180.0 * t) * 0.70 + sin(2.0 * PI * 2360.0 * t) * 0.30
-            (wave * env * 19500.0).toInt().coerceIn(-32767, 32767).toShort()
+            val env = exp(-t * 145.0) * (1.0 - exp(-t * 1100.0))
+            val wave = sin(2.0 * PI * 920.0 * t) * 0.75 + sin(2.0 * PI * 1840.0 * t) * 0.25
+            (wave * env * 17500.0).toInt().coerceIn(-32767, 32767).toShort()
         }
     }
 
-    /** Warm wooden-marimba upward glide when an arrow flies clear off the board. */
+    /**
+     * Exact 42ms crisp damped wooden/water-drop percussive pop matched to the reference gameplay video's audio spectrum
+     * (~600Hz -> 420Hz damped membrane pop with a 4ms crisp attack transient).
+     */
     private fun synthesizeArrowClear(): ShortArray {
-        val dur = 0.14
+        val dur = 0.046
         val n = (SAMPLE_RATE * dur).toInt()
+        var phase = 0.0
         return ShortArray(n) { i ->
             val t = i.toDouble() / SAMPLE_RATE
-            val freq = 360.0 + 460.0 * (t / dur)
-            val env = sin(PI * (t / dur).coerceIn(0.0, 1.0)) * exp(-t * 15.0)
-            val wave = sin(2.0 * PI * freq * t) * 0.78 + sin(2.0 * PI * freq * 2.0 * t) * 0.22
-            (wave * env * 25500.0).toInt().coerceIn(-32767, 32767).toShort()
+            // Smooth pitch drop from 615 Hz -> 415 Hz over 46ms (exact 600Hz->420Hz profile measured in audio.wav!)
+            val instFreq = 415.0 + 200.0 * exp(-t * 72.0)
+            phase += 2.0 * PI * instFreq / SAMPLE_RATE
+            val attack = 1.0 - exp(-t * 1600.0)
+            val bodyEnv = attack * exp(-t * 88.0)
+            // Subtle 3ms woody click transient at 1240 Hz
+            val clickTransient = sin(2.0 * PI * 1240.0 * t) * exp(-t * 360.0) * 0.28
+            val sample = (sin(phase) * 0.84 + sin(phase * 1.98) * 0.14) * bodyEnv + clickTransient
+            (sample * 24500.0).toInt().coerceIn(-32767, 32767).toShort()
         }
     }
 
     private fun synthesizeBlockedError(): ShortArray {
-        val dur = 0.16
+        val dur = 0.15
         val n = (SAMPLE_RATE * dur).toInt()
         return ShortArray(n) { i ->
             val t = i.toDouble() / SAMPLE_RATE
@@ -328,17 +336,20 @@ class SoundEngine(private val context: Context) {
         }
     }
 
+    /** Airy 140ms crystalline bell shimmer matched to the reference video's Hint chime (~4.2kHz -> 7.5kHz). */
     private fun synthesizeHintChime(): ShortArray {
-        val dur = 0.26
+        val dur = 0.16
         val n = (SAMPLE_RATE * dur).toInt()
         return ShortArray(n) { i ->
             val t = i.toDouble() / SAMPLE_RATE
-            val first = if (t < 0.14) sin(2.0 * PI * 659.25 * t) * exp(-t * 16.0) else 0.0
-            val second = if (t >= 0.08) {
-                val u = t - 0.08
-                sin(2.0 * PI * 987.77 * u) * exp(-u * 12.0)
+            val attack = 1.0 - exp(-t * 900.0)
+            val shimmer1 = sin(2.0 * PI * 2100.0 * t) * exp(-t * 26.0) * 0.40
+            val shimmer2 = sin(2.0 * PI * 4202.0 * t) * exp(-t * 22.0) * 0.42
+            val shimmer3 = if (t >= 0.020) {
+                val u = t - 0.020
+                sin(2.0 * PI * 7525.0 * u) * exp(-u * 24.0) * 0.35
             } else 0.0
-            ((first * 0.6 + second * 0.7) * 23000.0).toInt().coerceIn(-32767, 32767).toShort()
+            ((shimmer1 + shimmer2 + shimmer3) * attack * 22000.0).toInt().coerceIn(-32767, 32767).toShort()
         }
     }
 

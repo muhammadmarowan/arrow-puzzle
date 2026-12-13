@@ -1,9 +1,7 @@
 package com.arrowpuzzle.offline.ui.board
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -25,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -41,32 +40,22 @@ import com.arrowpuzzle.offline.engine.Direction
 import com.arrowpuzzle.offline.engine.GridCell
 import com.arrowpuzzle.offline.engine.PuzzleLevel
 import com.arrowpuzzle.offline.ui.theme.LocalArrowColors
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
-// Brisk magnetic launch that accelerates smoothly off-screen (never decelerates mid-flight!)
-private val MagneticAccelerateEasing = CubicBezierEasing(0.32f, 0.04f, 0.72f, 0.98f)
-
-private data class TapRipple(
-    val center: Offset,
-    val progress: Float,
-    val isError: Boolean
-)
-
 /**
- * High-precision 60/120Hz puzzle board renderer:
- * - Crisp open canvas with subtle silhouette grid dots.
- * - Physics-accelerated **Snake-on-Tracks Uncoiling Glide**: tapped clear arrows snap immediately
- *   to luminous Electric Blue with a subtle comet trail & soft glow, uncoil around every 90-degree
- *   bend at high velocity, and zip cleanly off-screen without slowing down before exit.
- * - Smart Blocker Collision: blocked arrows lunge right up toward the first obstacle cell, spark an
- *   impact pulse on the blocking arrow so the blocker is obvious, and spring back smoothly.
+ * Hardware-VSync 60/120Hz Puzzle Board Renderer matched 1:1 to the reference gameplay video:
+ * - True constant-velocity VSync snake-on-tracks glide (`withFrameNanos`): every cleared arrow
+ *   instantly turns crisp sky-blue (#2484FF), uncoils smoothly around every 90-degree bend at a
+ *   uniform physical speed (cells/second) all the way past the exact screen edge — zero warp blur,
+ *   zero sudden speed jumps between short edge arrows and 35-cell winding labyrinth serpents!
+ * - Scales cleanly from compact 5x5 Easy boards up to 30x32 110+ arrow Expert/Super-Hard silhouettes
+ *   with pinch-to-zoom up to 3.5x.
  */
 @Composable
 fun PuzzleBoardCanvas(
@@ -95,39 +84,58 @@ fun PuzzleBoardCanvas(
         }
     }
 
-    val exitingProgress = remember(level.seed) { mutableStateMapOf<Int, Float>() }
+    // Maps exiting arrowId -> elapsed seconds driven directly by hardware VSync frame clock!
+    val exitingElapsedSec = remember(level.seed) { mutableStateMapOf<Int, Float>() }
+    // Maps exiting arrowId -> max cells required to completely exit screen (computed inside DrawScope)
+    val exitingMaxCells = remember(level.seed) { HashMap<Int, Float>() }
     var previousCleared by remember(level.seed) { mutableStateOf(clearedArrowIds) }
-    var activeRipple by remember(level.seed) { mutableStateOf<TapRipple?>(null) }
-
-    val entranceScale = remember(level.seed) { Animatable(0.92f) }
-    LaunchedEffect(level.seed) {
-        entranceScale.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
-    }
 
     LaunchedEffect(clearedArrowIds, level.seed) {
         val newlyCleared = clearedArrowIds - previousCleared
         val undone = previousCleared - clearedArrowIds
         for (id in undone) {
-            exitingProgress.remove(id)
+            exitingElapsedSec.remove(id)
+            exitingMaxCells.remove(id)
         }
         for (id in newlyCleared) {
-            exitingProgress[id] = 0f
-            val arrow = level.arrows.firstOrNull { it.id == id }
-            val cellCount = arrow?.cells?.size ?: 4
-            // Brisk, snappy magnetic flight proportional to arrow spine length
-            val durationMs = (240 + cellCount * 16).coerceIn(260, 460)
-            launch {
-                val anim = Animatable(0f)
-                anim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = durationMs, easing = LinearEasing)
-                ) {
-                    exitingProgress[id] = value
-                }
-                exitingProgress.remove(id)
+            if (!exitingElapsedSec.containsKey(id)) {
+                exitingElapsedSec[id] = 0f
             }
         }
         previousCleared = clearedArrowIds
+    }
+
+    // Continuous 60/120Hz VSync loop active ONLY while one or more arrows are gliding off-screen
+    val hasExitingArrows = exitingElapsedSec.isNotEmpty()
+    LaunchedEffect(hasExitingArrows, level.seed) {
+        if (!hasExitingArrows) return@LaunchedEffect
+        var lastNanos = withFrameNanos { it }
+        while (isActive && exitingElapsedSec.isNotEmpty()) {
+            val nowNanos = withFrameNanos { it }
+            val dt = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            lastNanos = nowNanos
+
+            val maxDim = max(level.mask.width, level.mask.height)
+            // Silky uniform velocity matched to the reference video (~28-34 cells/sec depending on grid density)
+            val speedCellsPerSec = when {
+                maxDim >= 22 -> 34f
+                maxDim >= 15 -> 29f
+                else -> 23f
+            }
+
+            val ids = exitingElapsedSec.keys.toList()
+            for (id in ids) {
+                val curSec = (exitingElapsedSec[id] ?: 0f) + dt
+                val traveledCells = smoothVelocityCells(curSec, speedCellsPerSec)
+                val neededCells = exitingMaxCells[id] ?: 80f
+                if (traveledCells >= neededCells) {
+                    exitingElapsedSec.remove(id)
+                    exitingMaxCells.remove(id)
+                } else {
+                    exitingElapsedSec[id] = curSec
+                }
+            }
+        }
     }
 
     // Blocked collision lunge & blocker highlight
@@ -137,28 +145,18 @@ fun PuzzleBoardCanvas(
             blockedPhase.snapTo(0f)
             blockedPhase.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
             )
             blockedPhase.snapTo(0f)
         }
     }
 
-    var rippleTrigger by remember { mutableStateOf<Pair<Offset, Boolean>?>(null) }
-    LaunchedEffect(rippleTrigger) {
-        val (center, isErr) = rippleTrigger ?: return@LaunchedEffect
-        val anim = Animatable(0f)
-        anim.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) {
-            activeRipple = TapRipple(center, value, isErr)
-        }
-        activeRipple = null
-    }
-
     val pulseTransition = rememberInfiniteTransition(label = "hintPulse")
     val hintPulse by pulseTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.92f,
+        initialValue = 0.25f,
+        targetValue = 0.85f,
         animationSpec = infiniteRepeatable(
-            animation = tween(640, easing = FastOutSlowInEasing),
+            animation = tween(680, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "hintAlpha"
@@ -182,9 +180,9 @@ fun PuzzleBoardCanvas(
                             val zoomChange = event.calculateZoom()
                             val panChange = event.calculatePan()
                             val centroid = event.calculateCentroid(useCurrent = false)
-                            val newZoom = (zoom * zoomChange).coerceIn(1f, 2.75f)
-                            val maxPanX = size.width * (newZoom - 1f) * 0.5f
-                            val maxPanY = size.height * (newZoom - 1f) * 0.5f
+                            val newZoom = (zoom * zoomChange).coerceIn(1f, 3.5f)
+                            val maxPanX = size.width * (newZoom - 1f) * 0.55f
+                            val maxPanY = size.height * (newZoom - 1f) * 0.55f
                             val rawPan = if (newZoom <= 1.01f) {
                                 Offset.Zero
                             } else {
@@ -207,8 +205,8 @@ fun PuzzleBoardCanvas(
                                 movedTooFar = true
                                 if (zoom > 1.02f) {
                                     val delta = event.calculatePan()
-                                    val maxPanX = size.width * (zoom - 1f) * 0.5f
-                                    val maxPanY = size.height * (zoom - 1f) * 0.5f
+                                    val maxPanX = size.width * (zoom - 1f) * 0.55f
+                                    val maxPanY = size.height * (zoom - 1f) * 0.55f
                                     pan = Offset(
                                         (pan.x + delta.x).coerceIn(-maxPanX, maxPanX),
                                         (pan.y + delta.y).coerceIn(-maxPanY, maxPanY)
@@ -234,7 +232,6 @@ fun PuzzleBoardCanvas(
                         val remaining = level.arrows.filter { it.id !in currentCleared }
                         val hitId = findHitArrowId(boardTap, remaining, layout)
                         if (hitId != null) {
-                            rippleTrigger = boardTap to false
                             currentOnTap(hitId)
                         }
                     }
@@ -248,11 +245,21 @@ fun PuzzleBoardCanvas(
             rows = level.mask.height
         )
         val canvasCenter = Offset(size.width * 0.5f, size.height * 0.5f)
-        val effectiveScale = zoom * entranceScale.value
+        val maxDim = max(level.mask.width, level.mask.height)
+        val bodyStrokeScale = when {
+            maxDim >= 22 -> 0.78f
+            maxDim >= 14 -> 0.85f
+            else -> 0.96f
+        }
+        val speedCellsPerSec = when {
+            maxDim >= 22 -> 34f
+            maxDim >= 15 -> 29f
+            else -> 23f
+        }
 
         val remainingArrows = level.arrows.filter { it.id !in clearedArrowIds }
 
-        // Identify nearest blocking cell & blocking arrow ID if a blocked collision is animating
+        // Blocker collision target lookup
         var activeBlockerId: Int? = null
         var impactCellCenter: Offset? = null
         var maxLungeCells = 0.28f
@@ -282,15 +289,12 @@ fun PuzzleBoardCanvas(
             }
         }
 
-        val isDenseBoard = max(level.mask.width, level.mask.height) >= 13
-        val bodyStrokeScale = if (isDenseBoard) 0.84f else 1.0f
-
         withTransform({
             translate(left = pan.x, top = pan.y)
-            scale(scaleX = effectiveScale, scaleY = effectiveScale, pivot = canvasCenter)
+            scale(scaleX = zoom, scaleY = zoom, pivot = canvasCenter)
         }) {
-            // 1. Crisp Grid Dots at every active silhouette node
-            val dotRadius = (layout.cellSize * 0.050f).coerceIn(1.35f, 4.6f)
+            // 1. Subtle background grid dots across active cells
+            val dotRadius = (layout.cellSize * 0.044f).coerceIn(0.95f, 3.8f)
             for (cell in level.mask.activeCells) {
                 drawCircle(
                     color = colors.gridDotColor,
@@ -301,7 +305,7 @@ fun PuzzleBoardCanvas(
 
             // 2. Stationary remaining arrows
             val stationaryColor = colors.arrowPrimary
-            val activeBlueColor = colors.brightAccent
+            val activeBlueColor = Color(0xFF2584FF)
 
             for (arrow in remainingArrows) {
                 val isHinted = arrow.id == hintedArrowId
@@ -310,21 +314,12 @@ fun PuzzleBoardCanvas(
 
                 if (isBlockedTarget) {
                     val p = blockedPhase.value
-                    // Fast lunge forward then elastic recoil
                     val lungeCurve = sin(p * Math.PI).toFloat().pow(0.75f)
                     val offsetPx = lungeCurve * maxLungeCells * layout.cellSize
                     val trackPts = buildExtendedTrack(arrow, layout, extraDistance = layout.cellSize * 2f)
                     val bodyLen = polylineLength(trackPts, arrow.cells.size)
                     val sliced = slicePolyline(trackPts, offsetPx, offsetPx + bodyLen)
 
-                    drawSleekArrowPolyline(
-                        points = sliced,
-                        headDirection = arrow.direction,
-                        cellSize = layout.cellSize,
-                        color = colors.error.copy(alpha = 0.25f),
-                        strokeScale = 1.75f * bodyStrokeScale,
-                        headScale = 1.16f * bodyStrokeScale
-                    )
                     drawSleekArrowPolyline(
                         points = sliced,
                         headDirection = arrow.direction,
@@ -336,25 +331,25 @@ fun PuzzleBoardCanvas(
                 } else {
                     val pts = arrow.cells.map { layout.centerOf(it) }
                     if (isBlockerObstacle) {
-                        // Pulse the obstacle arrow so the player immediately sees what blocked the path
-                        val pulseAlpha = sin(blockedPhase.value * Math.PI).toFloat() * 0.45f
+                        val pulseAlpha = sin(blockedPhase.value * Math.PI).toFloat() * 0.42f
                         drawSleekArrowPolyline(
                             points = pts,
                             headDirection = arrow.direction,
                             cellSize = layout.cellSize,
                             color = colors.error.copy(alpha = pulseAlpha),
-                            strokeScale = 1.85f * bodyStrokeScale,
-                            headScale = 1.16f * bodyStrokeScale
+                            strokeScale = 1.75f * bodyStrokeScale,
+                            headScale = 1.15f * bodyStrokeScale
                         )
                     }
                     if (isHinted) {
+                        // Exact reference Hint highlight: soft pulsing sky-blue aura + crisp bright-blue shaft
                         drawSleekArrowPolyline(
                             points = pts,
                             headDirection = arrow.direction,
                             cellSize = layout.cellSize,
-                            color = activeBlueColor.copy(alpha = hintPulse * 0.36f),
-                            strokeScale = 2.15f * bodyStrokeScale,
-                            headScale = 1.24f * bodyStrokeScale
+                            color = activeBlueColor.copy(alpha = hintPulse * 0.30f),
+                            strokeScale = 2.05f * bodyStrokeScale,
+                            headScale = 1.22f * bodyStrokeScale
                         )
                         drawSleekArrowPolyline(
                             points = pts,
@@ -377,102 +372,81 @@ fun PuzzleBoardCanvas(
                 }
             }
 
-            // Impact ring at blocker collision point
             if (isCollisionAnimating && impactCellCenter != null) {
                 val p = blockedPhase.value
                 drawCircle(
-                    color = colors.error.copy(alpha = (1f - p) * 0.48f),
-                    radius = layout.cellSize * (0.22f + p * 0.48f),
+                    color = colors.error.copy(alpha = (1f - p) * 0.45f),
+                    radius = layout.cellSize * (0.20f + p * 0.44f),
                     center = impactCellCenter,
-                    style = Stroke(width = (layout.cellSize * 0.06f).coerceAtLeast(2f))
+                    style = Stroke(width = (layout.cellSize * 0.055f).coerceAtLeast(1.6f))
                 )
             }
 
-            // 3. Physics-Accelerated Snake-on-Tracks Exiting Arrows with Luminous Comet Trail
-            val offscreenSpan = (max(size.width, size.height) / zoom.coerceAtLeast(1f)) * 1.12f
-            for ((arrowId, rawProgress) in exitingProgress) {
+            // 3. Buttery-Smooth Constant-Velocity VSync Exiting Arrows (1:1 Reference Glide!)
+            for ((arrowId, elapsedSec) in exitingElapsedSec) {
                 val arrow = level.arrows.firstOrNull { it.id == arrowId } ?: continue
-                // Smooth acceleration curve: immediate responsiveness + supersonic exit speed!
-                val accelP = (0.24f * rawProgress + 0.76f * MagneticAccelerateEasing.transform(rawProgress))
-                    .coerceIn(0f, 1f)
+                val headPt = layout.centerOf(arrow.head)
+                val exitDistPx = exactExitDistanceToEdge(
+                    headPt = headPt,
+                    dir = arrow.direction,
+                    canvasW = size.width,
+                    canvasH = size.height,
+                    cellSize = layout.cellSize
+                )
+                val trackPts = buildExtendedTrack(arrow, layout, extraDistance = exitDistPx + layout.cellSize * 2f)
+                val bodyLenPx = polylineLength(trackPts, arrow.cells.size)
+                val totalNeededPx = bodyLenPx + exitDistPx
+                exitingMaxCells[arrowId] = (totalNeededPx / layout.cellSize.coerceAtLeast(1f)) + 0.5f
 
-                val trackPts = buildExtendedTrack(arrow, layout, extraDistance = offscreenSpan)
-                val bodyLen = polylineLength(trackPts, arrow.cells.size)
-                val totalTravel = bodyLen + offscreenSpan * 0.96f
-                val s = accelP * totalTravel
-
-                // Subtle trailing comet streak behind the moving tail
-                val trailLen = min(layout.cellSize * 1.35f, s)
-                if (trailLen > 2f) {
-                    val trailSlice = slicePolyline(trackPts, (s - trailLen).coerceAtLeast(0f), s)
-                    if (trailSlice.size >= 2) {
-                        drawCometTrail(
-                            points = trailSlice,
-                            cellSize = layout.cellSize,
-                            color = activeBlueColor.copy(alpha = 0.26f)
-                        )
-                    }
-                }
-
-                val sliced = slicePolyline(trackPts, s, s + bodyLen)
+                val traveledPx = smoothVelocityCells(elapsedSec, speedCellsPerSec) * layout.cellSize
+                val sliced = slicePolyline(trackPts, traveledPx, traveledPx + bodyLenPx)
                 if (sliced.size >= 2) {
-                    // Brief initial thickness pop right on tap (0..0.18)
-                    val tapPop = if (rawProgress < 0.18f) {
-                        1f + sin((rawProgress / 0.18f) * Math.PI).toFloat() * 0.12f
-                    } else 1f
-
-                    // Luminous outer glow halo
-                    drawSleekArrowPolyline(
-                        points = sliced,
-                        headDirection = arrow.direction,
-                        cellSize = layout.cellSize,
-                        color = activeBlueColor.copy(alpha = if (colors.isDark) 0.30f else 0.18f),
-                        strokeScale = 1.85f * tapPop,
-                        headScale = 1.18f * tapPop
-                    )
-                    // Core crisp Electric Blue dart
+                    // Pure, razor-sharp sky-blue arrow gliding smoothly around every bend (zero blurry smear!)
                     drawSleekArrowPolyline(
                         points = sliced,
                         headDirection = arrow.direction,
                         cellSize = layout.cellSize,
                         color = activeBlueColor,
-                        strokeScale = tapPop,
-                        headScale = tapPop
+                        strokeScale = bodyStrokeScale,
+                        headScale = bodyStrokeScale
                     )
                 }
-
-                // Subtle launch micro-sparks at the arrow's tail launch node (0..0.48)
-                if (rawProgress < 0.48f) {
-                    val sp = rawProgress / 0.48f
-                    val launchOrigin = layout.centerOf(arrow.tail)
-                    val sparkAlpha = (1f - sp) * 0.65f
-                    for (k in 0 until 5) {
-                        val ang = Math.toRadians(k * 72.0 + arrowId * 23.0)
-                        val dist = layout.cellSize * (0.14f + sp * 0.46f)
-                        val sx = launchOrigin.x + (dist * cos(ang)).toFloat()
-                        val sy = launchOrigin.y + (dist * sin(ang)).toFloat()
-                        drawCircle(
-                            color = activeBlueColor.copy(alpha = sparkAlpha),
-                            radius = (layout.cellSize * 0.055f * (1f - sp * 0.5f)).coerceIn(1.2f, 3.6f),
-                            center = Offset(sx, sy)
-                        )
-                    }
-                }
-            }
-
-            // 4. Touch Ripple Halo
-            activeRipple?.let { rip ->
-                val r = layout.cellSize * (0.28f + rip.progress * 0.62f)
-                val a = (1f - rip.progress) * 0.24f
-                val col = if (rip.isError) colors.error else activeBlueColor
-                drawCircle(
-                    color = col.copy(alpha = a),
-                    radius = r,
-                    center = rip.center
-                )
             }
         }
     }
+}
+
+/**
+ * Integrates velocity with a tiny 35ms soft ease-in ramp into pure constant linear velocity,
+ * giving instant tactile response on frame 1 and effortless uniform gliding across the entire path.
+ */
+private fun smoothVelocityCells(elapsedSec: Float, speedCellsPerSec: Float): Float {
+    val ramp = 0.035f
+    return if (elapsedSec <= ramp) {
+        // Quadratic soft-start over the first 35ms (v goes smoothly from 0.45*V to V)
+        val u = elapsedSec / ramp
+        speedCellsPerSec * elapsedSec * (0.45f + 0.55f * 0.5f * u)
+    } else {
+        val rampCells = speedCellsPerSec * ramp * (0.45f + 0.275f)
+        rampCells + speedCellsPerSec * (elapsedSec - ramp)
+    }
+}
+
+private fun exactExitDistanceToEdge(
+    headPt: Offset,
+    dir: Direction,
+    canvasW: Float,
+    canvasH: Float,
+    cellSize: Float
+): Float {
+    val margin = cellSize * 1.6f
+    val raw = when (dir) {
+        Direction.UP -> headPt.y + margin
+        Direction.DOWN -> (canvasH - headPt.y) + margin
+        Direction.LEFT -> headPt.x + margin
+        Direction.RIGHT -> (canvasW - headPt.x) + margin
+    }
+    return raw.coerceAtLeast(cellSize * 2.5f)
 }
 
 @Composable
@@ -489,10 +463,12 @@ fun MiniBoardPreview(
             canvasH = size.height,
             cols = level.mask.width,
             rows = level.mask.height,
-            paddingFraction = 0.08f
+            paddingFraction = 0.06f
         )
 
-        val dotRadius = (layout.cellSize * 0.055f).coerceIn(1.5f, 3.5f)
+        val maxDim = max(level.mask.width, level.mask.height)
+        val strokeScale = if (maxDim >= 20) 0.78f else 0.92f
+        val dotRadius = (layout.cellSize * 0.044f).coerceIn(1.0f, 3.0f)
         for (cell in level.mask.activeCells) {
             drawCircle(colors.gridDotColor, dotRadius, layout.centerOf(cell))
         }
@@ -511,16 +487,18 @@ fun MiniBoardPreview(
                     points = pts,
                     headDirection = arrow.direction,
                     cellSize = layout.cellSize,
-                    color = colors.brightAccent.copy(alpha = 0.34f),
-                    strokeScale = 1.9f,
-                    headScale = 1.22f
+                    color = colors.brightAccent.copy(alpha = 0.32f),
+                    strokeScale = 1.85f * strokeScale,
+                    headScale = 1.20f * strokeScale
                 )
             }
             drawSleekArrowPolyline(
                 points = pts,
                 headDirection = arrow.direction,
                 cellSize = layout.cellSize,
-                color = baseColor.copy(alpha = alpha)
+                color = baseColor.copy(alpha = alpha),
+                strokeScale = strokeScale,
+                headScale = strokeScale
             )
         }
     }
@@ -546,15 +524,16 @@ private fun computeBoardLayout(
 ): BoardLayout {
     val maxDim = max(cols, rows)
     val resolvedPad = paddingFraction ?: when {
-        maxDim >= 14 -> 0.048f
-        maxDim >= 10 -> 0.075f
+        maxDim >= 22 -> 0.032f
+        maxDim >= 15 -> 0.045f
+        maxDim >= 10 -> 0.072f
         else -> 0.125f
     }
     val padX = canvasW * resolvedPad
-    val padY = canvasH * resolvedPad
+    val padY = canvasH * (resolvedPad * 0.75f)
     val availW = (canvasW - padX * 2f).coerceAtLeast(1f)
     val availH = (canvasH - padY * 2f).coerceAtLeast(1f)
-    val maxComfortableCell = min(canvasW, canvasH) / 7.6f
+    val maxComfortableCell = min(canvasW, canvasH) / 7.5f
     val rawCell = min(availW / cols.coerceAtLeast(1), availH / rows.coerceAtLeast(1))
     val cellSize = min(rawCell, maxComfortableCell)
     val boardW = cellSize * cols
@@ -631,7 +610,7 @@ private fun findHitArrowId(
     val exactMatch = arrows.firstOrNull { exactCell in it.cells }
     if (exactMatch != null) return exactMatch.id
 
-    val threshold = layout.cellSize * 0.60f
+    val threshold = layout.cellSize * 0.65f
     var bestId: Int? = null
     var bestDist = threshold
     for (arrow in arrows) {
@@ -656,29 +635,6 @@ private fun pointToSegmentDistance(p: Offset, a: Offset, b: Offset): Float {
     return hypot(p.x - (a.x + t * vx), p.y - (a.y + t * vy))
 }
 
-private fun DrawScope.drawCometTrail(
-    points: List<Offset>,
-    cellSize: Float,
-    color: Color
-) {
-    if (points.size < 2) return
-    val path = Path().apply {
-        moveTo(points[0].x, points[0].y)
-        for (i in 1..points.lastIndex) {
-            lineTo(points[i].x, points[i].y)
-        }
-    }
-    drawPath(
-        path = path,
-        color = color,
-        style = Stroke(
-            width = (cellSize * 0.095f).coerceAtLeast(1.5f),
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round
-        )
-    )
-}
-
 private fun DrawScope.drawSleekArrowPolyline(
     points: List<Offset>,
     headDirection: Direction,
@@ -688,13 +644,13 @@ private fun DrawScope.drawSleekArrowPolyline(
     headScale: Float = 1f
 ) {
     if (points.size < 2) return
-    val strokeW = (cellSize * 0.168f * strokeScale).coerceAtLeast(1.85f)
-    val cornerRadius = cellSize * 0.20f
+    val strokeW = (cellSize * 0.165f * strokeScale).coerceAtLeast(1.35f)
+    val cornerRadius = cellSize * 0.19f
     val headCenter = points.last()
 
-    val headTipForward = cellSize * 0.25f * headScale
-    val headBaseBack = cellSize * 0.145f * headScale
-    val headHalfW = cellSize * 0.215f * headScale
+    val headTipForward = cellSize * 0.245f * headScale
+    val headBaseBack = cellSize * 0.14f * headScale
+    val headHalfW = cellSize * 0.205f * headScale
 
     val prevToHead = points[points.size - 2]
     val lastSegLen = hypot(headCenter.x - prevToHead.x, headCenter.y - prevToHead.y)
@@ -768,7 +724,7 @@ private fun DrawScope.drawSleekArrowPolyline(
         path = headPath,
         color = color,
         style = Stroke(
-            width = (cellSize * 0.048f * headScale).coerceAtLeast(1.2f),
+            width = (cellSize * 0.042f * headScale).coerceAtLeast(0.9f),
             cap = StrokeCap.Round,
             join = StrokeJoin.Round
         )

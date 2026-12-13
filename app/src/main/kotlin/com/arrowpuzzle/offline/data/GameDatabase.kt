@@ -205,6 +205,11 @@ class GameDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, 
         writableDatabase.delete("saved_session", "id = 1", null)
     }
 
+    fun clearAllLevelRecords() {
+        writableDatabase.delete("level_progress", null, null)
+        writableDatabase.delete("saved_session", "id = 1", null)
+    }
+
     companion object {
         private const val DB_NAME = "arrow_puzzle_offline.db"
         private const val DB_VERSION = 1

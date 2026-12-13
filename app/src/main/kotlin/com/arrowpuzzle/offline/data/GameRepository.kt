@@ -5,7 +5,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
 interface GameRepository {
@@ -25,9 +28,15 @@ interface GameRepository {
     suspend fun recordPuzzleStarted()
     suspend fun recordLevelCompleted(levelNumber: Int, stars: Int, score: Int, moves: Int, timeSec: Int)
     suspend fun recordDailyCompleted(epochDay: Long, stars: Int, score: Int, timeSec: Int)
+    suspend fun resetRegularGameProgress()
+
     suspend fun saveActiveSession(snapshot: SavedGameSnapshot)
     suspend fun loadActiveSession(): SavedGameSnapshot?
     suspend fun clearActiveSession()
+
+    suspend fun saveActiveDailySession(snapshot: SavedGameSnapshot)
+    suspend fun loadActiveDailySession(epochDay: Long): SavedGameSnapshot?
+    suspend fun clearActiveDailySession()
 
     companion object {
         fun computeDailyStreak(records: Map<Long, DailyRecord>, todayEpochDay: Long = LocalDate.now().toEpochDay()): Int {
@@ -63,6 +72,8 @@ class OfflineGameRepository(
     private val settingsStore: SettingsStore,
     private val database: GameDatabase
 ) : GameRepository {
+
+    private val json = Json { ignoreUnknownKeys = true }
 
     override val settings: Flow<UserSettings> = settingsStore.settingsFlow
 
@@ -129,19 +140,47 @@ class OfflineGameRepository(
                 timeSeconds = timeSec
             )
         )
-        database.clearActiveSession()
+        settingsStore.clearDailySessionJson()
         _dailyRecords.value = database.getDailyRecords()
     }
 
+    override suspend fun resetRegularGameProgress() = withContext(Dispatchers.IO) {
+        database.clearAllLevelRecords()
+        settingsStore.resetLevelProgressionToStart()
+        _levelRecords.value = emptyMap()
+    }
+
     override suspend fun saveActiveSession(snapshot: SavedGameSnapshot) = withContext(Dispatchers.IO) {
-        database.saveActiveSession(snapshot)
+        if (snapshot.isDailyChallenge) {
+            saveActiveDailySession(snapshot)
+        } else {
+            database.saveActiveSession(snapshot)
+        }
     }
 
     override suspend fun loadActiveSession(): SavedGameSnapshot? = withContext(Dispatchers.IO) {
-        database.loadActiveSession()
+        database.loadActiveSession()?.takeIf { !it.isDailyChallenge }
     }
 
     override suspend fun clearActiveSession() = withContext(Dispatchers.IO) {
         database.clearActiveSession()
+    }
+
+    override suspend fun saveActiveDailySession(snapshot: SavedGameSnapshot) = withContext(Dispatchers.IO) {
+        settingsStore.saveDailySessionJson(json.encodeToString(snapshot))
+    }
+
+    override suspend fun loadActiveDailySession(epochDay: Long): SavedGameSnapshot? = withContext(Dispatchers.IO) {
+        val raw = settingsStore.dailySessionJsonFlow.firstOrNull() ?: return@withContext null
+        val snap = runCatching { json.decodeFromString<SavedGameSnapshot>(raw) }.getOrNull()
+        if (snap != null && snap.isDailyChallenge && snap.dailyEpochDay == epochDay) {
+            snap
+        } else {
+            null
+        }
+    }
+
+    override suspend fun clearActiveDailySession() = withContext(Dispatchers.IO) {
+        settingsStore.clearDailySessionJson()
     }
 }

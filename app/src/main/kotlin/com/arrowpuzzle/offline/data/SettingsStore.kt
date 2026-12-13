@@ -25,6 +25,7 @@ class SettingsStore(private val context: Context) {
         val HINTS = intPreferencesKey("hints_available")
         val HIGHEST_LEVEL = intPreferencesKey("highest_unlocked_level")
         val SEEN_TUTORIAL = booleanPreferencesKey("has_seen_tutorial")
+        val DAILY_SNAPSHOT_JSON = stringPreferencesKey("active_daily_snapshot_json")
     }
 
     val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data.map { prefs ->
@@ -63,6 +64,28 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { prefs ->
             val cur = prefs[Keys.HIGHEST_LEVEL] ?: 1
             if (levelNumber > cur) prefs[Keys.HIGHEST_LEVEL] = levelNumber
+        }
+    }
+
+    suspend fun resetLevelProgressionToStart() {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.HIGHEST_LEVEL] = 1
+        }
+    }
+
+    suspend fun saveDailySessionJson(rawJson: String) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.DAILY_SNAPSHOT_JSON] = rawJson
+        }
+    }
+
+    val dailySessionJsonFlow: Flow<String?> = context.settingsDataStore.data.map { prefs ->
+        prefs[Keys.DAILY_SNAPSHOT_JSON]
+    }
+
+    suspend fun clearDailySessionJson() {
+        context.settingsDataStore.edit { prefs ->
+            prefs.remove(Keys.DAILY_SNAPSHOT_JSON)
         }
     }
 

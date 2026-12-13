@@ -108,12 +108,20 @@ fun BottomTabNavigationBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(
-                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(25.dp)
-                        )
+                        if (tab == MainBottomTab.DAILY) {
+                            DailyStarCalendarNavIcon(
+                                tint = tint,
+                                selected = selected,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
                         Text(
                             text = tab.label,
                             style = MaterialTheme.typography.labelSmall.copy(
@@ -226,5 +234,63 @@ private fun DrawScope.drawSoftBigArrow(
             color = edge,
             style = Stroke(width = scale * 0.025f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
+    }
+}
+
+/** Custom Calendar-with-Star bottom tab icon matching Screenshots 1 & 2. */
+@Composable
+private fun DailyStarCalendarNavIcon(
+    tint: Color,
+    selected: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = w * 0.085f
+
+        // Outer calendar frame
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.14f, h * 0.18f),
+            size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.68f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.14f, w * 0.14f),
+            style = Stroke(width = sw)
+        )
+        // Top header bar (filled when selected, line when unselected)
+        if (selected) {
+            drawRoundRect(
+                color = tint,
+                topLeft = Offset(w * 0.14f, h * 0.18f),
+                size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.20f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.12f, w * 0.12f)
+            )
+        } else {
+            drawLine(
+                color = tint,
+                start = Offset(w * 0.15f, h * 0.36f),
+                end = Offset(w * 0.85f, h * 0.36f),
+                strokeWidth = sw * 0.9f
+            )
+        }
+        // Two top calendar pegs
+        drawLine(tint, Offset(w * 0.33f, h * 0.10f), Offset(w * 0.33f, h * 0.23f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.67f, h * 0.10f), Offset(w * 0.67f, h * 0.23f), strokeWidth = sw, cap = StrokeCap.Round)
+
+        // Small centered star inside calendar
+        val cx = w * 0.50f
+        val cy = h * 0.61f
+        val rOut = w * 0.16f
+        val rIn = rOut * 0.45f
+        val star = Path()
+        for (i in 0 until 10) {
+            val rad = if (i % 2 == 0) rOut else rIn
+            val a = Math.toRadians(i * 36.0 - 90.0)
+            val sx = cx + (rad * kotlin.math.cos(a)).toFloat()
+            val sy = cy + (rad * kotlin.math.sin(a)).toFloat()
+            if (i == 0) star.moveTo(sx, sy) else star.lineTo(sx, sy)
+        }
+        star.close()
+        drawPath(star, color = tint)
     }
 }

@@ -77,19 +77,25 @@ fun ArrowPuzzleApp(
                         onFinished = viewModel::onSplashFinished
                     )
 
-                    AppRoute.HOME -> HomeScreen(
-                        currentLevel = state.settings.highestUnlockedLevel,
-                        solvedCount = state.levelRecords.size,
-                        hasSavedSession = state.hasSavedSession,
-                        onContinuePlaying = viewModel::continuePlaying,
-                        onPlayFresh = { viewModel.startLevel(state.settings.highestUnlockedLevel) },
-                        onPlayTodayDaily = viewModel::startDailyChallenge,
-                        onOpenLevelSelection = { viewModel.navigateTo(AppRoute.LEVEL_SELECTION) },
-                        onSelectBottomTab = viewModel::selectBottomTab
-                    )
+                    AppRoute.HOME -> {
+                        val todayEpoch = java.time.LocalDate.now().toEpochDay()
+                        val todayCompleted = state.dailyRecords[todayEpoch]?.completed == true
+                        HomeScreen(
+                            currentLevel = state.settings.highestUnlockedLevel,
+                            hasSavedSession = state.hasSavedSession,
+                            todayDailyProgress = if (todayCompleted) 1f else state.todayDailyProgress,
+                            todayDailyCompleted = todayCompleted,
+                            onContinuePlaying = viewModel::continuePlaying,
+                            onPlayFresh = { viewModel.startLevel(state.settings.highestUnlockedLevel) },
+                            onRestartWholeGame = viewModel::restartWholeGameFromLevelOne,
+                            onPlayTodayDaily = viewModel::startDailyChallenge,
+                            onSelectBottomTab = viewModel::selectBottomTab
+                        )
+                    }
 
                     AppRoute.DAILY_CHALLENGE -> DailyChallengeScreen(
                         dailyRecords = state.dailyRecords,
+                        todayDailyProgress = state.todayDailyProgress,
                         onPlayDate = viewModel::startDailyChallenge,
                         onSelectBottomTab = viewModel::selectBottomTab
                     )

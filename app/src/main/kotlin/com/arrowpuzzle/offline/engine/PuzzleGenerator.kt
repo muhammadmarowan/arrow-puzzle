@@ -58,6 +58,20 @@ object PuzzleGenerator {
         val seed = DeterministicRng.seedForDaily(epochDay)
         val rng = DeterministicRng(seed)
         val dailyShapes = listOf(
+            BoardShape.GIFT_BOX,
+            BoardShape.MEGA_LABYRINTH,
+            BoardShape.PAW_PRINT,
+            BoardShape.PALACE,
+            BoardShape.HOUSE,
+            BoardShape.LOCOMOTIVE,
+            BoardShape.GUITAR,
+            BoardShape.OCTOPUS,
+            BoardShape.LION,
+            BoardShape.DRAGONFLY,
+            BoardShape.TEAPOT,
+            BoardShape.BIRTHDAY_CAKE,
+            BoardShape.HOT_AIR_BALLOON,
+            BoardShape.SNOWFLAKE,
             BoardShape.FISH,
             BoardShape.BUTTERFLY,
             BoardShape.DOG,
@@ -87,15 +101,15 @@ object PuzzleGenerator {
             BoardShape.LABYRINTH
         )
         val shape = dailyShapes[rng.nextInt(dailyShapes.size)]
-        val scale = 13 + rng.nextInt(4) // 13..16 showcase daily puzzle
+        val scale = 21 + rng.nextInt(6) // 21..26 Expert/Super-Hard Daily Showcase (~70-115 arrows like video!)
         val spec = LevelSpec(
-            targetTier = DifficultyTier.HARD,
+            targetTier = DifficultyTier.EXPERT,
             boardScale = scale,
             minArrowLen = 3,
-            maxArrowLen = 11,
-            bendPreference = 0.72f,
-            targetMinDepth = 6,
-            candidateAttempts = 2
+            maxArrowLen = 18,
+            bendPreference = 0.80f,
+            targetMinDepth = 9,
+            candidateAttempts = 1
         )
         return generateInternal(
             levelNumber = 0,
@@ -115,23 +129,24 @@ object PuzzleGenerator {
     private fun selectTargetTierForLevel(levelNumber: Int): DifficultyTier {
         return when (levelNumber) {
             1 -> DifficultyTier.EASY
-            2 -> DifficultyTier.EASY
-            3 -> DifficultyTier.MEDIUM
-            4 -> DifficultyTier.HARD
+            2 -> DifficultyTier.MEDIUM
+            3 -> DifficultyTier.HARD
+            4 -> DifficultyTier.EXPERT
             5 -> DifficultyTier.MEDIUM
-            6 -> DifficultyTier.EASY
+            6 -> DifficultyTier.MASTER
             7 -> DifficultyTier.HARD
             8 -> DifficultyTier.EXPERT
-            9 -> DifficultyTier.MEDIUM
-            10 -> DifficultyTier.HARD
+            9 -> DifficultyTier.EASY
+            10 -> DifficultyTier.MASTER
             else -> {
                 val tierRng = DeterministicRng(DeterministicRng.seedForLevel(levelNumber) xor 0x3C6EF372FE94F82AL)
                 val roll = tierRng.nextInt(100)
                 when {
-                    roll < 22 -> DifficultyTier.EASY
-                    roll < 52 -> DifficultyTier.MEDIUM
-                    roll < 82 -> DifficultyTier.HARD
-                    else -> DifficultyTier.EXPERT
+                    roll < 14 -> DifficultyTier.EASY
+                    roll < 36 -> DifficultyTier.MEDIUM
+                    roll < 64 -> DifficultyTier.HARD
+                    roll < 86 -> DifficultyTier.EXPERT
+                    else -> DifficultyTier.MASTER // Super Hard!
                 }
             }
         }
@@ -148,59 +163,57 @@ object PuzzleGenerator {
                 boardScale = 5,
                 minArrowLen = 3,
                 maxArrowLen = 6,
-                bendPreference = 0.52f,
+                bendPreference = 0.55f,
                 targetMinDepth = 2,
-                candidateAttempts = 3
-            )
-        }
-        if (levelNumber == 2) {
-            return LevelSpec(
-                targetTier = DifficultyTier.EASY,
-                boardScale = 6,
-                minArrowLen = 3,
-                maxArrowLen = 7,
-                bendPreference = 0.58f,
-                targetMinDepth = 3,
-                candidateAttempts = 3
+                candidateAttempts = 2
             )
         }
 
         return when (targetTier) {
             DifficultyTier.EASY -> LevelSpec(
                 targetTier = targetTier,
-                boardScale = rng.nextInt(5, 8), // 5..7
+                boardScale = rng.nextInt(5, 8), // 5..7 (~6-13 arrows)
                 minArrowLen = 3,
                 maxArrowLen = 8,
                 bendPreference = 0.58f,
                 targetMinDepth = 3,
-                candidateAttempts = 3
+                candidateAttempts = 2
             )
             DifficultyTier.MEDIUM -> LevelSpec(
                 targetTier = targetTier,
-                boardScale = rng.nextInt(9, 12), // 9..11
+                boardScale = rng.nextInt(10, 14), // 10..13 (~16-32 arrows)
                 minArrowLen = 3,
-                maxArrowLen = 10,
-                bendPreference = 0.66f,
+                maxArrowLen = 11,
+                bendPreference = 0.68f,
                 targetMinDepth = 5,
-                candidateAttempts = 3
+                candidateAttempts = 2
             )
             DifficultyTier.HARD -> LevelSpec(
                 targetTier = targetTier,
-                boardScale = rng.nextInt(13, 16), // 13..15
+                boardScale = rng.nextInt(16, 21), // 16..20 (~38-64 arrows)
                 minArrowLen = 3,
-                maxArrowLen = 11,
-                bendPreference = 0.72f,
-                targetMinDepth = 7,
-                candidateAttempts = 2
-            )
-            DifficultyTier.EXPERT, DifficultyTier.MASTER -> LevelSpec(
-                targetTier = targetTier,
-                boardScale = rng.nextInt(16, 19), // 16..18
-                minArrowLen = 3,
-                maxArrowLen = 12,
+                maxArrowLen = 15,
                 bendPreference = 0.76f,
-                targetMinDepth = 9,
-                candidateAttempts = 2
+                targetMinDepth = 8,
+                candidateAttempts = 1
+            )
+            DifficultyTier.EXPERT -> LevelSpec(
+                targetTier = targetTier,
+                boardScale = rng.nextInt(22, 26), // 22..25 (~75-105 arrows like the video!)
+                minArrowLen = 3,
+                maxArrowLen = 16,
+                bendPreference = 0.80f,
+                targetMinDepth = 10,
+                candidateAttempts = 1
+            )
+            DifficultyTier.MASTER -> LevelSpec(
+                targetTier = targetTier,
+                boardScale = rng.nextInt(26, 30), // 26..29 (~100-140+ arrows Super Hard!)
+                minArrowLen = 3,
+                maxArrowLen = 18,
+                bendPreference = 0.84f,
+                targetMinDepth = 12,
+                candidateAttempts = 1
             )
         }
     }
@@ -347,6 +360,10 @@ object PuzzleGenerator {
 
             val targetLen = if (remaining.size <= 4) {
                 remaining.size
+            } else if (spec.boardScale >= 20 && rng.nextBoolean(0.80f)) {
+                // On Expert & Super Hard boards, 80% tight 3..8-cell coiled hooks/spirals + 20% long perimeter wraps
+                // produces dense 90..135+ arrow labyrinths matching the reference gameplay video!
+                rng.nextInt(spec.minArrowLen, min(8, remaining.size) + 1)
             } else {
                 rng.nextInt(spec.minArrowLen, min(spec.maxArrowLen, max(spec.minArrowLen + 1, remaining.size)) + 1)
             }

@@ -190,6 +190,7 @@ private class FakeGameRepository : GameRepository {
     override val puzzlesPlayed: Flow<Int> = _played.asStateFlow()
 
     private var savedSnapshot: SavedGameSnapshot? = null
+    private var savedDailySnapshot: SavedGameSnapshot? = null
 
     override suspend fun refreshFromStorage() = Unit
     override suspend fun setSoundEnabled(enabled: Boolean) { _settings.update { it.copy(soundEnabled = enabled) } }
@@ -212,10 +213,23 @@ private class FakeGameRepository : GameRepository {
         _dailies.update {
             it + (epochDay to DailyRecord(epochDay, true, score, stars, timeSec))
         }
-        savedSnapshot = null
+        savedDailySnapshot = null
     }
 
-    override suspend fun saveActiveSession(snapshot: SavedGameSnapshot) { savedSnapshot = snapshot }
+    override suspend fun resetRegularGameProgress() {
+        _levels.value = emptyMap()
+        savedSnapshot = null
+        _settings.update { it.copy(highestUnlockedLevel = 1) }
+    }
+
+    override suspend fun saveActiveSession(snapshot: SavedGameSnapshot) {
+        if (snapshot.isDailyChallenge) savedDailySnapshot = snapshot else savedSnapshot = snapshot
+    }
     override suspend fun loadActiveSession(): SavedGameSnapshot? = savedSnapshot
     override suspend fun clearActiveSession() { savedSnapshot = null }
+
+    override suspend fun saveActiveDailySession(snapshot: SavedGameSnapshot) { savedDailySnapshot = snapshot }
+    override suspend fun loadActiveDailySession(epochDay: Long): SavedGameSnapshot? =
+        savedDailySnapshot?.takeIf { it.dailyEpochDay == epochDay }
+    override suspend fun clearActiveDailySession() { savedDailySnapshot = null }
 }

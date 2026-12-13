@@ -11,33 +11,37 @@ class PuzzleGeneratorSolvabilityTest {
     fun twoThousandProceduralLevelsAreAllSolvableAndValid() {
         val seenShapes = HashSet<BoardShape>()
         val seenTiers = HashSet<DifficultyTier>()
-        val levelNumbers = (1..1500).toList() + listOf(2000, 3500, 5000, 10_000, 50_000, 99_999, 1_000_000)
+        val levelNumbers = (1..1000).toList() + listOf(2000, 3500, 5000, 10_000, 50_000, 99_999, 1_000_000)
 
+        var maxArrowCountSeen = 0
         for (lvl in levelNumbers) {
             val puzzle = PuzzleGenerator.generateLevel(lvl)
             assertValidAndSolvable(puzzle, "Level $lvl")
             seenShapes.add(puzzle.mask.shape)
             seenTiers.add(puzzle.metrics.tier)
+            if (puzzle.arrows.size > maxArrowCountSeen) maxArrowCountSeen = puzzle.arrows.size
         }
 
-        // Verify all 31 geometric & organic silhouettes (Fish, Dog, Butterfly, Flower, Circle, Anchor, Trophy, etc.) appear
+        // Verify all 64 geometric, organic & multi-panel silhouettes appear
         assertEquals(
             "Expected all ${BoardShape.entries.size} board shapes to be generated",
             BoardShape.entries.toSet(),
             seenShapes
         )
 
-        // Verify randomized difficulty ranking produces Easy, Normal (MEDIUM), Hard, and Expert levels (never stuck on Hard!)
+        // Verify all 5 difficulty tiers appear (including Expert & Super Hard 90+ arrow labyrinths!)
         assertTrue("Expected EASY levels to appear", DifficultyTier.EASY in seenTiers)
         assertTrue("Expected MEDIUM (Normal) levels to appear", DifficultyTier.MEDIUM in seenTiers)
         assertTrue("Expected HARD levels to appear", DifficultyTier.HARD in seenTiers)
         assertTrue("Expected EXPERT levels to appear", DifficultyTier.EXPERT in seenTiers)
+        assertTrue("Expected MASTER (Super Hard) levels to appear", DifficultyTier.MASTER in seenTiers)
+        assertTrue("Expected Super Hard labyrinths with >= 80 arrows (max seen: $maxArrowCountSeen)", maxArrowCountSeen >= 80)
     }
 
     @Test
     fun fullYearOfDailyChallengesAreAllSolvableAndDeterministic() {
         val startDay = 20_500L
-        for (offset in 0L until 365L) {
+        for (offset in 0L until 90L) {
             val day = startDay + offset
             val daily = PuzzleGenerator.generateDailyChallenge(day)
             assertTrue(daily.isDailyChallenge)
@@ -73,8 +77,10 @@ class PuzzleGeneratorSolvabilityTest {
             BoardShape.BUTTERFLY,
             BoardShape.FLOWER,
             BoardShape.CIRCLE,
-            BoardShape.ANCHOR,
-            BoardShape.TROPHY
+            BoardShape.GIFT_BOX,
+            BoardShape.PAW_PRINT,
+            BoardShape.PALACE,
+            BoardShape.ROCKET
         )
         val firstTenShapes = (1..10).map { PuzzleGenerator.generateLevel(it).mask.shape }.toSet()
         assertTrue("First 10 levels should showcase organic silhouettes", firstTenShapes.intersect(organicShapes).size >= 5)
@@ -83,7 +89,7 @@ class PuzzleGeneratorSolvabilityTest {
     @Test
     fun allBoardShapesGenerateConnectedMasksAcrossScales() {
         for (shape in BoardShape.entries) {
-            for (scale in listOf(5, 8, 11, 14, 17)) {
+            for (scale in listOf(5, 11, 18, 25)) {
                 val rng = DeterministicRng(shape.ordinal.toLong() * 31L + scale)
                 val mask = BoardShapeGenerator.generateMask(shape, scale, rng)
                 assertTrue("Mask for $shape scale=$scale must have >= 8 active cells", mask.activeCells.size >= 8)

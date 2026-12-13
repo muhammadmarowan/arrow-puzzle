@@ -25,6 +25,8 @@ data class GameSessionState(
     val hintsUsed: Int = 0,
     val hintedArrowId: Int? = null,
     val lastBlockedArrowId: Int? = null,
+    /** Arrows the player tapped while blocked; they auto-exit as soon as their path clears. */
+    val pendingArrowIds: Set<Int> = emptySet(),
     val blockedEventCounter: Int = 0,
     val elapsedSeconds: Int = 0,
     val status: GameStatus = GameStatus.PLAYING
@@ -130,14 +132,16 @@ object GameStateMachine {
         return if (clear) {
             val newCleared = state.clearedArrowIds + arrowId
             val completed = newCleared.size >= state.level.arrows.size
-            val nextState = state.copy(
+            var nextState = state.copy(
                 clearedArrowIds = newCleared,
                 undoStack = state.undoStack + arrowId,
                 moves = state.moves + 1,
                 hintedArrowId = if (state.hintedArrowId == arrowId) null else state.hintedArrowId,
                 lastBlockedArrowId = null,
+                pendingArrowIds = state.pendingArrowIds - arrowId,
                 status = if (completed) GameStatus.COMPLETED else GameStatus.PLAYING
             )
+            nextState = autoReleasePending(nextState)
             TapResult(nextState, TapOutcome.CLEARED, arrowId)
         } else {
             val nextLives = (state.livesRemaining - 1).coerceAtLeast(0)
@@ -146,11 +150,36 @@ object GameStateMachine {
                 mistakes = state.mistakes + 1,
                 moves = state.moves + 1,
                 lastBlockedArrowId = arrowId,
+                pendingArrowIds = state.pendingArrowIds + arrowId,
                 blockedEventCounter = state.blockedEventCounter + 1,
                 status = if (nextLives == 0) GameStatus.GAME_OVER else GameStatus.PLAYING
             )
             TapResult(nextState, TapOutcome.BLOCKED, arrowId)
         }
+    }
+
+    /** Automatically exits every previously-blocked (tapped) arrow whose path has now become clear. */
+    fun autoReleasePending(state: GameSessionState): GameSessionState {
+        var cur = state
+        while (cur.status == GameStatus.PLAYING && cur.pendingArrowIds.isNotEmpty()) {
+            val remaining = cur.remainingArrows
+            val ready = remaining.filter { a ->
+                a.id in cur.pendingArrowIds &&
+                    PuzzleSolver.isClear(a, remaining, cur.level.mask.width, cur.level.mask.height)
+            }
+            if (ready.isEmpty()) break
+            val ids = ready.map { it.id }
+            val newCleared = cur.clearedArrowIds + ids
+            val completed = newCleared.size >= cur.level.arrows.size
+            cur = cur.copy(
+                clearedArrowIds = newCleared,
+                undoStack = cur.undoStack + ids,
+                pendingArrowIds = cur.pendingArrowIds - ids.toSet(),
+                hintedArrowId = if (cur.hintedArrowId in ids) null else cur.hintedArrowId,
+                status = if (completed) GameStatus.COMPLETED else GameStatus.PLAYING
+            )
+        }
+        return cur
     }
 
     fun undo(state: GameSessionState): GameSessionState {
